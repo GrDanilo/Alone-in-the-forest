@@ -12,6 +12,7 @@ public class PlayerStartPos : MonoBehaviour
         int rand = Random.Range(0, 5);
         Debug.Log(rand);
         SpawnPositions[rand].SetActive(true);
-        PlayerPos.transform.position = SpawnPositions[rand].transform.position;
+        if (PlayerPos != null)
+            PlayerPos.transform.position = SpawnPositions[rand].transform.position;
     }
 }

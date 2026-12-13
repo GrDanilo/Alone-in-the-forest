@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using Forest.Phone;
 using System.Linq;
 using System.Reflection;
@@ -52,15 +53,44 @@ public static class PhoneChecks
         Check(output.All(x=>x==0),"voice reset");
     }
 
+    static void CheckForestGrips()
+    {
+        var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/SampleScene.unity");
+        try
+        {
+            var rigs=scene.GetRootGameObjects()
+                .SelectMany(root=>root.GetComponentsInChildren<Camera>(true))
+                .Where(camera=>camera.CompareTag("MainCamera")).ToArray();
+            Check(rigs.Length==5,"forest spawn cameras");
+            foreach(var camera in rigs)
+            foreach(var side in new[]{"Left Controller","Right Controller"})
+            {
+                var controller=camera.transform.parent.Find(side);
+                var hand=controller ? controller.GetComponentInChildren<NearFarInteractor>(true) : null;
+                Check(hand && hand.gameObject.activeSelf && hand.enabled && hand.enableNearCasting &&
+                    hand.nearInteractionCaster is Behaviour near && near.enabled &&
+                    hand.farInteractionCaster is Behaviour far && far.enabled &&
+                    hand.interactionAttachController is Behaviour attach && attach.enabled,
+                    $"forest grab {camera.transform.root.name} / {side} at {camera.transform.position}");
+            }
+        }
+        finally { EditorSceneManager.ClosePreviewScene(scene); }
+    }
+
     [MenuItem("Tools/Forest/Проверить систему связи")]
     public static void Run()
     {
         var phone=Resources.Load<OperatorConsole>("OperatorConsole");
         Check(phone && phone.handset && phone.quality && phone.map,"prefab references");
         CheckVoice(phone.quality);
+        CheckForestGrips();
         var grab=phone.handset.GetComponent<PhoneGrab>();
         Check(grab && grab.leftGrip && grab.rightGrip && grab.leftGrip!=grab.rightGrip,"two grips");
-        Check(phone.map.width==3500 && phone.map.height==3000,"map resolution");
+        Check(phone.map.width==3000 && phone.map.height==3000,"map resolution");
+        var spot=phone.handset.flashlight;
+        Check(spot && !spot.enabled && spot.type==LightType.Spot &&
+            spot.lightmapBakeType==LightmapBakeType.Realtime && spot.shadows==LightShadows.Soft,
+            "realtime flashlight with soft shadows");
         Check(EditorBuildSettings.scenes[0].path=="Assets/Scenes/Menu.unity","menu first");
         var temp=new GameObject("Phone checks");
         var a=new GameObject("Test zone A");

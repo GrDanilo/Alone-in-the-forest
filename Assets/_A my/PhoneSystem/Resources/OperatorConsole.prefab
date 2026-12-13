@@ -46,4 +46,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Forest.Phone.OperatorConsole
   handset: {fileID: 890912477432913678, guid: 836af8e77c615364ab39af3249e11b90, type: 3}
   quality: {fileID: 11400000, guid: 30010a0de0c9fbc4bbf1cc89a062196a, type: 2}
-  map: {fileID: 2800000, guid: 9c97c2b09fe9edc41b4279eb96085533, type: 3}
+  map: {fileID: 2800000, guid: e875395f2aba2fe40a4cf25c6a926f27, type: 3}

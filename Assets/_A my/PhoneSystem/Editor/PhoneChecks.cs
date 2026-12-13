@@ -16,11 +16,50 @@ public static class PhoneChecks
     static void Invoke(object instance,string method,params object[] args) =>
         instance.GetType().GetMethod(method,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(instance,args);
 
+    static void CheckVoice(SignalQuality settings)
+    {
+        var processor=new VoiceProcessor();
+        var input=new short[480];
+        var output=new float[480];
+        var random=new System.Random(35);
+        double Measure(float amplitude, int humHz=0)
+        {
+            double sum=0;
+            for(int block=0;block<75;block++)
+            {
+                for(int i=0;i<input.Length;i++)
+                {
+                    var speech=amplitude*Math.Sin(2*Math.PI*800*i/48000);
+                    var background=humHz==0 ? .005*(2*random.NextDouble()-1) :
+                        .01*Math.Sin(2*Math.PI*humHz*(block*480+i)/48000);
+                    input[i]=(short)(32767*(speech+background));
+                }
+                processor.Process(input,output,settings.voiceGain);
+                if(block>=50) foreach(float x in output) sum+=x*x;
+            }
+            return Math.Sqrt(sum/(25*480));
+        }
+        Check(Measure(0)<.0001,"voice quiet background");
+        var gain=Measure(.04f)*Math.Sqrt(2)/.04;
+        Check(Math.Abs(gain-settings.voiceGain)<.1*settings.voiceGain,"voice gain "+gain);
+        Check(Measure(0)<.0001,"voice pause after speech");
+        Check(Measure(0,50)<.0001 && Measure(0,60)<.0001,"voice low frequency hum");
+        Measure(.85f);
+        Check(output.All(x=>Math.Abs(x)<1),"voice limiter");
+        processor.Reset();
+        Array.Clear(input,0,input.Length);
+        processor.Process(input,output,settings.voiceGain);
+        Check(output.All(x=>x==0),"voice reset");
+    }
+
     [MenuItem("Tools/Forest/Проверить систему связи")]
     public static void Run()
     {
         var phone=Resources.Load<OperatorConsole>("OperatorConsole");
         Check(phone && phone.handset && phone.quality && phone.map,"prefab references");
+        CheckVoice(phone.quality);
+        var grab=phone.handset.GetComponent<PhoneGrab>();
+        Check(grab && grab.leftGrip && grab.rightGrip && grab.leftGrip!=grab.rightGrip,"two grips");
         Check(phone.map.width==3500 && phone.map.height==3000,"map resolution");
         Check(EditorBuildSettings.scenes[0].path=="Assets/Scenes/Menu.unity","menu first");
         var temp=new GameObject("Phone checks");

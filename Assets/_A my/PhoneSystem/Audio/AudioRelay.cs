@@ -9,6 +9,7 @@ namespace Forest.Phone
     {
         readonly float[] data = new float[8192];
         volatile int read, write;
+        public int Count => (write-read)&8191;
         public void Push(float value)
         {
             int next = (write+1)&8191;
@@ -47,12 +48,14 @@ namespace Forest.Phone
         public readonly StreamQueue forest = new();
         readonly int[] ids;
         readonly SignalQuality.Profile[] profiles;
+        readonly float voiceGain;
         readonly Thread worker;
         volatile bool stop;
         public AudioRelay(int[] devices, SignalQuality quality, float pc, float vr)
         {
             ids = (int[])devices.Clone();
             profiles = (SignalQuality.Profile[])quality.profiles.Clone();
+            voiceGain=quality.voiceGain;
             pcVolume=pc; vrVolume=vr;
             worker = new Thread(Pump) { IsBackground=true, Name="Forest audio" };
             worker.Start();
@@ -66,6 +69,11 @@ namespace Forest.Phone
             WavePort mic;
             readonly RadioFilter filter;
             readonly StreamQueue voice = new();
+            readonly VoiceProcessor processor = new();
+            readonly float[] clean = new float[WavePort.Frames];
+            bool playing, sending;
+            float fade;
+            int lastSignal;
             Sound current;
             int tick;
             public float level;
@@ -76,11 +84,20 @@ namespace Forest.Phone
                 filter=new RadioFilter(seed);
             }
             public void Dispose() { mic?.Dispose(); output.Dispose(); }
-            public void Capture(bool active, bool send, int signal, SignalQuality.Profile profile)
+            public void Capture(bool active, bool send, int signal, SignalQuality.Profile profile, float boost)
             {
+                if(sending && (!send || (signal==5 && lastSignal!=5)))
+                {
+                    if(!send) processor.Reset();
+                    voice.Clear();
+                    playing=false;
+                    fade=0;
+                }
+                sending=send;
+                lastSignal=signal;
                 if(!active)
                 {
-                    if(mic!=null) { mic.Dispose(); mic=null; level=0; voice.Clear(); }
+                    if(mic!=null) { mic.Dispose(); mic=null; level=0; }
                     return;
                 }
                 mic ??= new WavePort(true,index);
@@ -93,7 +110,11 @@ namespace Forest.Phone
                     {
                         float x=sample/32768f;
                         peak=Math.Max(peak,Math.Abs(x));
-                        if(send) voice.Push(filter.Process(x,signal,profile));
+                    }
+                    if(send)
+                    {
+                        processor.Process(src,clean,boost);
+                        foreach(float x in clean) voice.Push(filter.Process(x,signal,profile));
                     }
                     level=Math.Max(peak,level*.91f);
                     mic.Submit();
@@ -121,13 +142,20 @@ namespace Forest.Phone
                 {
                     var dst=output.Ready;
                     if(dst==null) break;
+                    // Reserve one frame for jitter between the two independent device clocks.
+                    if(!playing && voice.Count>=2*WavePort.Frames) playing=true;
+                    bool draining=playing && voice.Count<=WavePort.Frames;
                     for(int i=0;i<dst.Length;i+=2)
                     {
-                        float v=voice.Pop();
+                        float v=playing?voice.Pop():0;
+                        if(playing)
+                            fade=draining && i>=dst.Length-128 ? Math.Max(0,fade-1f/64) : Math.Min(1,fade+1f/64);
+                        v*=fade;
                         float mono=(connected?v*gain:0)+Tone(sound);
                         dst[i]=Pcm(volume*(mono*(1-Math.Max(0,balance))+(environment?.Pop()??0)));
                         dst[i+1]=Pcm(volume*(mono*(1+Math.Min(0,balance))+(environment?.Pop()??0)));
                     }
+                    if(draining) playing=false;
                     output.Submit();
                 }
             }
@@ -143,8 +171,8 @@ namespace Forest.Phone
                 {
                     int signal=bars;
                     bool send=talk && signal>0;
-                    downstream.Capture(send||monitor,send,signal,profiles[signal]);
-                    upstream.Capture(send||monitor,send,signal,profiles[signal]);
+                    downstream.Capture(send||monitor,send,signal,profiles[signal],voiceGain);
+                    upstream.Capture(send||monitor,send,signal,profiles[signal],voiceGain);
                     pcLevel=downstream.level;
                     vrLevel=upstream.level;
                     downstream.Play(send,toVR,pan,vrVolume,vrSound,forest);

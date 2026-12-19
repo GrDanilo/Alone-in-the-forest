@@ -21,6 +21,7 @@ namespace Forest.Phone
         RectTransform root;
         PhoneController phone;
         ForestOutput output;
+        DeskAudio effects;
         AudioRelay relay;
         readonly List<(Image box,Action click,Face normal)> buttons=new();
         readonly string[] selected=new string[4];
@@ -76,6 +77,8 @@ namespace Forest.Phone
                 selected[i]=PlayerPrefs.GetString("Forest.Device."+i,fallback);
             }
             for(int i=0;i<2;i++) gain[i]=PlayerPrefs.GetFloat("Forest.Volume."+i,.8f);
+            effects=new DeskAudio(Maps.SceneryCatalog.Load());
+            RouteEffects();
             if(menu)
             {
                 BuildMenu();
@@ -109,8 +112,14 @@ namespace Forest.Phone
         }
         void OnDisable()
         {
+            effects?.Dispose();
             if(phone) phone.Changed-=ShowCall;
             CloseAudio();
+        }
+        void RouteEffects()
+        {
+            effects.device=Array.IndexOf(outputs,selected[1]);
+            effects.volume=gain[0];
         }
         string Problem()
         {
@@ -146,6 +155,7 @@ namespace Forest.Phone
             var oldInputs=inputs;
             var oldOutputs=outputs;
             ReadDevices();
+            RouteEffects();
             if(oldInputs.SequenceEqual(inputs) && oldOutputs.SequenceEqual(outputs)) return;
             CloseAudio();
             if(menu) UpdateMenu(); else Connect();
@@ -180,6 +190,7 @@ namespace Forest.Phone
                 if(!b.box.gameObject.activeInHierarchy) continue;
                 bool over=RectTransformUtility.RectangleContainsScreenPoint(b.box.rectTransform,Mouse.current.position.ReadValue(),desktop);
                 Luna.Hover(b.box,b.normal,over,Mouse.current.leftButton.isPressed);
+                if(over) effects.Point(b.box,Mouse.current.leftButton.wasPressedThisFrame,b.normal==Face.Go);
                 if(over && Mouse.current.leftButton.wasPressedThisFrame) { b.click(); break; }
             }
         }
@@ -246,6 +257,7 @@ namespace Forest.Phone
             CloseAudio();
             foreach(Transform child in root) child.gameObject.SetActive(false);
             desk=gameObject.AddComponent<Maps.MapDesk>();
+            desk.effects=effects;
             desk.Open(root,desktop,map,edit,()=>{
                 foreach(Transform child in root) child.gameObject.SetActive(true);
                 UpdateMenu();
@@ -272,6 +284,7 @@ namespace Forest.Phone
         }
         void UpdateMenu()
         {
+            RouteEffects();
             for(int i=0;i<4;i++) values[i].text=selected[i]==""?"Нет устройства":selected[i].Length>=31?selected[i]+"…":selected[i];
             for(int i=0;i<2;i++) volumes[i].text=Mathf.RoundToInt(gain[i]*100)+" %";
             status.text=Problem();

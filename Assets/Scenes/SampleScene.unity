@@ -2828,7 +2828,8 @@ GameObject:
   - component: {fileID: 528434391}
   - component: {fileID: 528434390}
   - component: {fileID: 528434392}
-  m_Layer: 0
+  - component: {fileID: 528434393}
+  m_Layer: 4
   m_Name: Plane
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2875,7 +2876,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4b7dc02cf1da86f4695e8dd87ece8f60, type: 2}
+  - {fileID: 2100000, guid: 9ca153a4089ccf648bf6d52311a29d0b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2925,8 +2926,20 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 10, y: 2.2204459e-16, z: 10}
-  m_Center: {x: 0, y: -0.01, z: -0.00000047683716}
+  m_Size: {x: 10, y: 0.0036363637, z: 10}
+  m_Center: {x: 0, y: -0.010909091, z: 0}
+--- !u!114 &528434393
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 528434387}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdfa94649575fe1962318bfe45efaeba, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Forest.Maps.LakeReflection
 --- !u!1 &539708802
 GameObject:
   m_ObjectHideFlags: 0

@@ -26,6 +26,7 @@ namespace Forest.Maps
         ForestCatalog catalog;
         MapData map,draft;
         MapWorld world;
+        internal DeskAudio effects;
         History history;
         MapBrush brush;
         Action close,starting,confirm,cancel;
@@ -165,6 +166,7 @@ namespace Forest.Maps
             {
                 bool over=RectTransformUtility.RectangleContainsScreenPoint(b.box.rectTransform,m.position.ReadValue(),desktop);
                 Luna.Hover(b.box,b.tint,over,m.leftButton.isPressed);
+                if(over && !stroke && !moving) effects?.Point(b.box,m.leftButton.wasPressedThisFrame,b.tint==Face.Go);
                 if(over && m.leftButton.wasPressedThisFrame && !stroke && !moving)
                 {
                     typing=false;

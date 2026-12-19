@@ -42,7 +42,7 @@ public static class MapChecks
             d.title+=" 2";
             d.phoneCharge=37;
             MapFile.Save(path,d);
-            Check(MapFile.Load(path).phoneCharge==37,"v2 initial charge");
+            Check(MapFile.Load(path).phoneCharge==37,"initial charge");
             d.phoneCharge=-1;
             try { MapFile.Save(path,d); throw new Exception("negative charge"); }
             catch(InvalidDataException) { Check(MapFile.Load(path).phoneCharge==37,"reject negative charge"); }
@@ -82,14 +82,18 @@ public static class MapChecks
                 output.Write(data,0,payload);
                 output.Write(hash,0,hash.Length);
             }
-            Fixture(1,data.Length-33);
+            // The empty V3 extension has a flag, seven 32-bit values and three zero lengths.
+            int v2=data.Length-32-41;
+            Fixture(1,v2-1);
             var legacy=MapFile.Load(path);
             Check(legacy.phoneCharge==100 && legacy.id==d.id && legacy.chart.width==128,"v1 defaults to 100");
-            data[data.Length-33]=101;
-            Fixture(2,data.Length-32);
+            Fixture(2,v2);
+            Check(MapFile.Load(path).phoneCharge==37 && MapFile.Load(path).weather.intensity==1.35f,"legacy v2");
+            data[v2-1]=101;
+            Fixture(2,v2);
             Rejected("reject 101 percent");
-            data[data.Length-33]=0;
-            Fixture(2,data.Length-32);
+            data[v2-1]=0;
+            Fixture(2,v2);
             Check(MapFile.Load(path).phoneCharge==0,"empty battery");
             using(var f=File.OpenWrite(path)) { f.Position=f.Length-33; f.WriteByte(42); }
             Rejected("checksum");
@@ -97,12 +101,52 @@ public static class MapChecks
             Rejected("name bound");
             File.WriteAllBytes(path,new byte[20]);
             Rejected("truncation");
+            CheckScenery(path,copy);
         }
         finally
         {
             UnityEngine.Object.DestroyImmediate(go);
             File.Delete(path);
         }
+    }
+
+    static void CheckScenery(string path,MapData d)
+    {
+        var assets=SceneryCatalog.Load();
+        Check(assets && assets.props.Length==Media.Props.Length-1 && assets.props.All(p=>p && p.GetComponentInChildren<MeshRenderer>()) &&
+            assets.sounds.All(a=>a) && assets.skies.All(s=>s) && assets.click && assets.confirm && assets.hover &&
+            assets.water && !ShaderUtil.ShaderHasError(assets.water.shader),"scenery and water shader");
+        File.WriteAllText(path,"v 0 0 0\nv 2 0 0\nv 2 0 2\nv 0 0 2\nf -4/1 -3/2 -2/3 -1/4\n");
+        var g=Media.Obj(path);
+        Check(g.indices.Length==6 && g.points.Length==4,"quad with negative OBJ indices");
+        d.models.Add(g);
+        File.WriteAllText(path,"v NaN 0 1\nf 1 2 3");
+        try { Media.Obj(path); throw new Exception("invalid OBJ"); }
+        catch(InvalidDataException){Check(true,"invalid OBJ rejected");}
+        using(var w=new BinaryWriter(File.Create(path)))
+        {
+            w.Write(0x46464952);w.Write(36+16000);w.Write(0x45564157);w.Write(0x20746d66);w.Write(16);
+            w.Write((short)1);w.Write((short)1);w.Write(8000);w.Write(16000);w.Write((short)2);w.Write((short)16);
+            w.Write(0x61746164);w.Write(16000);
+            for(int i=0;i<8000;i++)w.Write((short)(5000*Math.Sin(i*.2)));
+        }
+        d.audio.Add(Media.Wave(path));
+        Check(d.audio[0].mono.Length==16000,"WAV decoded");
+        d.weather=new Weather{sky=-1,panorama=new Picture{width=8,height=4,rgb=new byte[96]},pitch=22,yaw=115,intensity=2.1f,color=Color.cyan};
+        d.objects.Add(new Marker{kind=Kind.Speaker,asset=-1,x=5,z=8,size=Vector3.one,volume=.42f,range=77});
+        d.objects.Add(new Marker{kind=Kind.Model,asset=-1,x=8,z=12,size=Vector3.one,scale=2,intangible=true,pitch=17,roll=5});
+        d.automaticChart=true;
+        MapFile.Save(path,d);
+        var copy=MapFile.Load(path);
+        Check(copy.automaticChart && copy.weather.sky==-1 && copy.weather.color==Color.cyan && copy.weather.panorama.rgb.Length==96 &&
+              copy.models[0].indices.SequenceEqual(g.indices) && copy.audio[0].mono.SequenceEqual(d.audio[0].mono) &&
+              copy.objects[^1].intangible && copy.objects[^1].pitch==17 && copy.objects[^2].range==77,"v3 scenery roundtrip");
+        var chart=new Picture{width=200,height=100,rgb=new byte[60000]};
+        Pictures.Exits(chart,d);
+        Check(chart.rgb[3*(8*200+40)]==255 && chart.rgb[0]==0 && chart.rgb[3*(8*200+8)]==0,"evacuation overlay");
+        copy.models[0].indices[1]=int.MaxValue;
+        try { MapFile.Save(path,copy);throw new Exception("unsafe index"); }
+        catch(InvalidDataException){Check(MapFile.Load(path).models.Count==1,"bad mesh preserves map");}
     }
 
     public static void Build()

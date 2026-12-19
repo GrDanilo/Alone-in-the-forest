@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 
 namespace Forest.Maps
 {
-    internal static class Pictures
+    public static class Pictures
     {
         public static Camera View(Transform parent)
         {
@@ -61,6 +61,7 @@ namespace Forest.Maps
                 {
                     Vegetation(result,world.map);
                     Contours(result,world.map);
+                    Exits(result,world.map);
                 }
                 return result;
             }
@@ -73,6 +74,30 @@ namespace Forest.Maps
                 RenderTexture.active=previous;
                 if(rt) RenderTexture.ReleaseTemporary(rt);
                 Object.Destroy(camera.gameObject);
+            }
+        }
+
+        // Draw only the evacuation symbols, after contours and vegetation, in map coordinates.
+        public static void Exits(Picture picture,MapData map)
+        {
+            int w=picture.width,h=picture.height;
+            int r=Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w,h)*.021f),12,38);
+            foreach(var exit in map.objects)
+            {
+                if(exit.kind!=Kind.Exit) continue;
+                int cx=Mathf.RoundToInt(exit.x/map.width*(w-1)),cy=Mathf.RoundToInt(exit.z/map.length*(h-1));
+                for(int y=Math.Max(0,cy-r);y<=Math.Min(h-1,cy+r);y++)
+                for(int x=Math.Max(0,cx-r);x<=Math.Min(w-1,cx+r);x++)
+                {
+                    int dx=Math.Abs(x-cx),dy=Math.Abs(y-cy),d=dx*dx+dy*dy;
+                    if(d>r*r) continue;
+                    bool rim=d>(r-2)*(r-2);
+                    bool white=d>r*r*.74f || (Math.Min(dx,dy)<=r*.16f && Math.Max(dx,dy)<=r*.58f);
+                    int p=3*(y*w+x);
+                    picture.rgb[p]=(byte)(rim?10:white?255:0);
+                    picture.rgb[p+1]=(byte)(rim?40:white?255:125);
+                    picture.rgb[p+2]=(byte)(rim?32:white?255:58);
+                }
             }
         }
 
@@ -233,15 +258,16 @@ namespace Forest.Maps
         [DllImport("comdlg32.dll")] static extern int CommDlgExtendedError();
         [DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
 
-        public static string Choose(bool save=false,bool picture=false)
+        public static string Choose(bool save=false,bool picture=false,string filter=null,string folder=null)
         {
             var d=new Dialog{size=Marshal.SizeOf<Dialog>(),owner=GetActiveWindow(),index=1,
                 flags=0x80000|0x800|8|(save?2:0x1000),maxFile=32768};
             try
             {
                 d.file=Marshal.AllocHGlobal(d.maxFile*2);
+                if(folder!=null)d.directory=Marshal.StringToHGlobalUni(folder);
                 Marshal.WriteInt16(d.file,0);
-                d.filter=Marshal.StringToHGlobalUni(picture?"Изображения\0*.png;*.jpg;*.jpeg\0\0":"Карты леса\0*.aitf\0\0");
+                d.filter=Marshal.StringToHGlobalUni(filter??(picture?"Изображения\0*.png;*.jpg;*.jpeg\0\0":"Карты леса\0*.aitf\0\0"));
                 if(save) d.suffix=Marshal.StringToHGlobalUni("aitf");
                 if(save?GetSaveFileNameW(ref d):GetOpenFileNameW(ref d)) return Marshal.PtrToStringUni(d.file);
                 if(CommDlgExtendedError()!=0) throw new IOException("Не удалось открыть диалог Windows.");
@@ -250,6 +276,7 @@ namespace Forest.Maps
             finally
             {
                 Marshal.FreeHGlobal(d.file);
+                Marshal.FreeHGlobal(d.directory);
                 Marshal.FreeHGlobal(d.filter);
                 Marshal.FreeHGlobal(d.suffix);
             }

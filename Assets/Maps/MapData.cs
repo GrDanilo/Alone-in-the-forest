@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Forest.Maps
 {
-    public enum Kind { Start, Signal, Exit }
+    public enum Kind { Start, Signal, Exit, Model, Speaker }
 
     public struct Marker
     {
@@ -13,6 +13,12 @@ namespace Forest.Maps
         public float x, z, offset, yaw;
         public Vector3 size;
         public int bars, priority;
+        public int asset; // nonnegative catalogue entry or -1-index in the embedded list
+        public float pitch,roll,scale,volume,range;
+        public bool intangible;
+        public bool Water=>kind==Kind.Model && asset==0;
+        public bool Landmark=>kind==Kind.Exit || kind==Kind.Model;
+        public Vector3 Base(float ground)=>new(x,ground+offset,z);
         public Vector3 Center(float ground) => new(x, ground + offset + (kind == Kind.Start ? 0 : size.y/2), z);
         public Quaternion Rotation => Quaternion.Euler(0,yaw,0);
     }
@@ -45,6 +51,10 @@ namespace Forest.Maps
         public string title = "Новый лес";
         public int width=500, length=500, ceiling=80;
         public int phoneCharge=100;
+        public Weather weather=Weather.Day;
+        public bool automaticChart;
+        public readonly List<Recording> audio=new();
+        public readonly List<Geometry> models=new();
         public float wallHeight=30, wallOffset=-3, repeat=1;
         public float[] tiles = {5,4,4,3};
         public Picture icon, chart;

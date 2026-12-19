@@ -7,10 +7,10 @@ using UnityEngine;
 
 namespace Forest.Maps
 {
-    // Both versions share grid sizes and catalogue order. V2 adds one byte before the digest.
-    public static class MapFile
+    // V2 adds charge. V3 appends environment, embedded media and placement parameters.
+    public static partial class MapFile
     {
-        const int Limit=80*1024*1024, Magic=0x46544941, Version=2;
+        const int Limit=160*1024*1024, Magic=0x46544941, Version=3;
         static readonly Encoding Utf8 = new UTF8Encoding(false,true);
         public static string Folder => Path.Combine(Application.persistentDataPath,"Maps");
         public static string PathFor(Guid id) => Path.Combine(Folder,id.ToString("N")+".aitf");
@@ -39,13 +39,14 @@ namespace Forest.Maps
         {
             Header(d);
             Size(d);
+            CheckExtras(d);
             Require(d.phoneCharge>=0 && d.phoneCharge<=100,"начальный заряд телефона");
             Require(d.trees.Count<=MapData.MaxTrees && d.objects.Count<=MapData.MaxMarkers,"число объектов");
             foreach(var t in d.trees)
                 Require(Range(t.x,0,d.width) && Range(t.z,0,d.length) && Range(t.type,0,3) &&
                     Range(t.scale,.4f,2) && Range(t.angle,0,360),"дерево");
             foreach(var o in d.objects)
-                Require(Range((int)o.kind,0,2) && Range(o.x,0,d.width) && Range(o.z,0,d.length) &&
+                Require(Range((int)o.kind,0,4) && Range(o.x,0,d.width) && Range(o.z,0,d.length) &&
                     Range(o.offset,-100,100) && (o.kind!=Kind.Start || o.offset==0) && Range(o.yaw,0,360) &&
                     Range(o.size.x,1,1000) && Range(o.size.z,1,1000) && Range(o.size.y,1,300) &&
                     Range(o.bars,0,5) && Range(o.priority,-100,100),"параметры зоны или старта");
@@ -135,6 +136,7 @@ namespace Forest.Maps
             foreach(var image in d.walls) PictureOut(w,image);
             PictureOut(w,d.chart);
             w.Write((byte)d.phoneCharge);
+            ExtrasOut(w,d);
         }
 
         public static void Save(string path,MapData d)
@@ -148,6 +150,7 @@ namespace Forest.Maps
                 using(var sha=SHA256.Create())
                 {
                     using(var w=new BinaryWriter(file,Utf8,true)) Write(w,d);
+                    Require(file.Length<=Limit-32,"размер файла больше 160 МиБ");
                     file.Position=0;
                     byte[] hash=sha.ComputeHash(file);
                     file.Write(hash,0,hash.Length);
@@ -166,7 +169,8 @@ namespace Forest.Maps
             using var r=new BinaryReader(file,Utf8);
             Require(r.ReadInt32()==Magic,"это не AITF");
             int version=r.ReadInt32();
-            Require(version==1 || version==Version,"неподдерживаемая версия AITF");
+            Require(version>=1 && version<=Version,"неподдерживаемая версия AITF");
+            Require(version>=3 || file.Length<=80*1024*1024,"размер карты старой версии");
             var d=new MapData{id=new Guid(Bytes(r,16))};
             int n=r.ReadInt32();
             Require(n>=1 && n<=192,"длина имени");
@@ -209,6 +213,8 @@ namespace Forest.Maps
             for(int i=0;i<4;i++) d.walls[i]=PictureIn(r);
             d.chart=PictureIn(r);
             d.phoneCharge=version==1?100:r.ReadByte();
+            if(version>=3)ExtrasIn(r,d);
+            else Require(d.objects.All(o=>(int)o.kind<=2),"тип объекта старой версии");
             Require(file.Position==file.Length-32,"длина данных");
             Check(d);
             file.Position=0;

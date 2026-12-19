@@ -29,6 +29,7 @@ namespace Forest.Maps
         {
             DisposeView();
             map=document; dirty=changed;
+            prop=sound=0;
             catalog=ForestCatalog.Load();
             world=new GameObject("Мастерская").AddComponent<MapWorld>();
             world.Build(map,catalog);
@@ -36,6 +37,7 @@ namespace Forest.Maps
             sun.type=LightType.Directional;
             sun.shadows=LightShadows.Soft;
             sun.intensity=1.35f;
+            world.Lighting(sun);
             sun.transform.rotation=Quaternion.Euler(48,-32,0);
             history=new History();
             brush=new MapBrush(world){level=Math.Min(map.ceiling,10)};
@@ -47,10 +49,10 @@ namespace Forest.Maps
                 map.Ground(map.width*.5f,map.length*.1f)+25),map.length*.1f);
             angles=new Vector3(Mathf.Atan2(orbit.y-elevation,map.length*.4f)*Mathf.Rad2Deg,0,0);
             view.transform.SetPositionAndRotation(orbit,Quaternion.Euler(angles));
-            colors=new Material[9];
-            for(int i=0;i<9;i++)
+            colors=new Material[10];
+            for(int i=0;i<colors.Length;i++)
             {
-                Color color=i<6?Color.Lerp(Color.red,Color.green,i/5f):i==6?Color.cyan:i==7?Color.magenta:Color.yellow;
+                Color color=i<6?Color.Lerp(Color.red,Color.green,i/5f):i==6?Color.cyan:i==7?Color.magenta:i==9?new Color(.25f,.45f,1):Color.yellow;
                 color.a=i>=6?.55f:.28f;
                 colors[i]=world.Own(new Material(catalog.overlay){color=color});
             }
@@ -76,7 +78,7 @@ namespace Forest.Maps
         void DisposeView()
         {
             if(view) view.targetTexture=null;
-            if(world) { world.gameObject.SetActive(false); Destroy(world.gameObject); }
+            if(world) { world.ResetSky(); world.gameObject.SetActive(false); Destroy(world.gameObject); }
             world=null; view=null;
             visuals.Clear();
             moving=stroke=look=pan=false;
@@ -91,7 +93,7 @@ namespace Forest.Maps
         {
             if(!history.Move(redo)) { Message("Нет доступных действий"); return; }
             selected=-1;
-            Plan(); Markers(); Change(); Show(Page.Edit);
+            Plan(); Markers(); world.RefreshLake(); Change(); Show(Page.Edit);
         }
         // A single mesh replaces edge-on tree billboards in the vertical view.
         void Plan()
@@ -130,6 +132,7 @@ namespace Forest.Maps
         }
         void Markers()
         {
+            world.SyncItems();
             while(visuals.Count<map.objects.Count)
             {
                 var cube=GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -145,17 +148,28 @@ namespace Forest.Maps
                 t.gameObject.SetActive(zonesVisible && i<map.objects.Count);
                 if(i>=map.objects.Count) continue;
                 var m=map.objects[i];
+                var renderer=t.GetComponent<Renderer>();
+                renderer.enabled=m.kind!=Kind.Model || i==selected;
+                if(m.kind==Kind.Model)
+                {
+                    world.ModelBox(i,t);
+                    renderer.sharedMaterial=colors[8];
+                    continue;
+                }
                 bool start=m.kind==Kind.Start;
-                t.SetPositionAndRotation(m.Center(map.Ground(m.x,m.z))+(start?Vector3.up*1.6f:Vector3.zero),m.Rotation);
+                bool sound=m.kind==Kind.Speaker;
+                float ground=map.Ground(m.x,m.z);
+                t.SetPositionAndRotation(sound?m.Base(ground):m.Center(ground)+(start?Vector3.up*1.6f:Vector3.zero),m.Rotation);
                 t.localScale=start?new Vector3(1.7f,3.2f,1.7f):m.size;
-                t.GetComponent<Renderer>().sharedMaterial=colors[i==selected?8:start?6:m.kind==Kind.Exit?7:m.bars];
+                renderer.sharedMaterial=colors[i==selected?8:start?6:sound?9:m.kind==Kind.Exit?7:m.bars];
             }
             Handles();
         }
         void Handles()
         {
             forward.enabled=handleX.enabled=handleZ.enabled=zonesVisible && Selected;
-            corner.enabled=zonesVisible && Selected && map.objects[selected].kind!=Kind.Start;
+            corner.enabled=zonesVisible && Selected && (map.objects[selected].kind==Kind.Exit ||
+                map.objects[selected].kind==Kind.Signal || map.objects[selected].Water);
             if(!zonesVisible || !Selected) return;
             var m=map.objects[selected];
             var p=visuals[selected].position+Vector3.up*(visuals[selected].localScale.y*.5f+.18f);
@@ -331,7 +345,7 @@ namespace Forest.Maps
         }
         void Finish()
         {
-            if(stroke && brush.End(history)) { Plan(); Markers(); Change(); }
+            if(stroke && brush.End(history)) { Plan(); Markers(); world.RefreshLake(); Change(); }
             if(moving)
             {
                 if(!initial.Equals(map.objects[selected])) Commit(initial);
@@ -342,11 +356,12 @@ namespace Forest.Maps
 
         void Place(Vector3 p,Ray ray)
         {
-            if(brush.tool==Tool.Walls) return;
+            if(brush.tool==Tool.Walls || brush.tool==Tool.Light) return;
             if(!zonesVisible) { zonesVisible=true; Markers(); Show(Page.Edit); return; }
             if(brush.tool!=Tool.Select)
             {
                 var kind=(Kind)(brush.tool-Tool.Start);
+                if(kind==Kind.Model || kind==Kind.Speaker) { Add(SceneryAt(kind,p));return; }
                 Add(new Marker{kind=kind,x=p.x,z=p.z,bars=3,size=kind==Kind.Signal?new Vector3(40,15,40):new Vector3(8,5,8)});
                 return;
             }
@@ -379,19 +394,30 @@ namespace Forest.Maps
             }
             Markers(); Show(Page.Edit);
         }
-        void RememberList()
+        void RememberList(bool changesChart)
         {
             var list=new List<Marker>(map.objects);
-            history.Add(()=>{(list,map.objects)=(map.objects,list);},(map.objects.Count+1)*48);
+            bool stale=map.stale;
+            history.Add(()=>{
+                (list,map.objects)=(map.objects,list);
+                (stale,map.stale)=(map.stale,stale);
+            },(map.objects.Count+1)*88);
+            if(changesChart && map.automaticChart)map.stale=true;
         }
         void Add(Marker o)
         {
             if(map.objects.Count>=MapData.MaxMarkers) { Message("Достигнут лимит 512 объектов."); return; }
-            RememberList();
+            if(o.kind==Kind.Speaker || o.kind==Kind.Model)
+            {
+                map.objects.Add(o);
+                try { MapFile.Check(map); }
+                finally { map.objects.RemoveAt(map.objects.Count-1); }
+            }
+            RememberList(o.Landmark);
             selected=map.objects.Count;
             map.objects.Add(o);
             brush.tool=Tool.Select;
-            Markers(); Change(); Show(Page.Edit);
+            Markers(); world.RefreshLake(); Change(); Show(Page.Edit);
         }
         void Duplicate()
         {
@@ -401,14 +427,21 @@ namespace Forest.Maps
         }
         void Remove()
         {
-            RememberList(); map.objects.RemoveAt(selected); selected=-1;
-            Markers(); Change(); Show(Page.Edit);
+            RememberList(map.objects[selected].Landmark); map.objects.RemoveAt(selected); selected=-1;
+            Markers(); world.RefreshLake(); Change(); Show(Page.Edit);
         }
         void Commit(Marker old)
         {
             int i=selected;
-            history.Add(()=>{(old,map.objects[i])=(map.objects[i],old);});
-            Markers(); Change(); Show(Page.Edit);
+            if(old.Equals(map.objects[i])){Show(Page.Edit);return;}
+            bool stale=map.stale;
+            history.Add(()=>{
+                (old,map.objects[i])=(map.objects[i],old);
+                (stale,map.stale)=(map.stale,stale);
+            });
+            if(old.Landmark && map.automaticChart && (old.kind==Kind.Exit?
+                old.x!=map.objects[i].x || old.z!=map.objects[i].z:old.intangible==map.objects[i].intangible))map.stale=true;
+            Markers(); world.RefreshLake(); Change(); Show(Page.Edit);
         }
         void Inspector()
         {
@@ -428,11 +461,16 @@ namespace Forest.Maps
             if(!Selected) { Hint("Выберите объект в окне или стрелками вверху."); return; }
             var o=map.objects[selected];
             var old=o;
-            TextAt(Names[(int)Tool.Start+(int)o.kind]+"  "+(selected+1),1190,152,178,42,17,Accent,true,true);
+            bool media=o.kind==Kind.Model || o.kind==Kind.Speaker;
+            string title=media?AssetName(o.kind==Kind.Model,o.asset):Names[(int)Tool.Start+(int)o.kind];
+            TextAt(title+"  "+(selected+1),1190,152,178,42,17,Accent,true,true);
             void UpdateObject() { map.objects[selected]=o; Markers(); }
             void Done()=>Commit(old);
             Slider("X, м",206,o.x,0,map.width,v=>{o.x=v; UpdateObject();},false,Done);
             Slider("Z, м",256,o.z,0,map.length,v=>{o.z=v; UpdateObject();},false,Done);
+            Button("Копия",1146,674,126,46,Duplicate);
+            Button("Удалить",1280,674,132,46,Remove,Red);
+            if(media){ItemInspector(selected,o);return;}
             Slider("Поворот, °",306,o.yaw,0,360,v=>{o.yaw=v; UpdateObject();},true,Done);
             if(o.kind!=Kind.Start)
             {
@@ -447,8 +485,6 @@ namespace Forest.Maps
                 }
             }
             else TextAt(map.Safe(o)?"Старт доступен":"Старт заблокирован",1146,370,266,48,18,Accent);
-            Button("Копия",1146,674,126,46,Duplicate);
-            Button("Удалить",1280,674,132,46,Remove,Red);
             Hint("Тяните за центр или концы осей. Жёлтая стрелка поворачивает, белый угол меняет размер.");
         }
     }

@@ -10,7 +10,7 @@ namespace Forest.Maps
     {
         static readonly string[] Names={"Поднять","Опустить","Сгладить","Выровнять","Задать высоту","Пипетка высоты",
             "Текстуры","Одно дерево","Посадить лес","Убрать деревья","Трава","Стереть траву",
-            "Выбор и перенос","Старт игрока","Сотовая связь","Эвакуация","Стены"};
+            "Выбор и перенос","Старт игрока","Сотовая связь","Эвакуация","3D-объекты","Звуки","Стены","Небо и свет"};
         static readonly string[] Soils={"Луг","Разнотравье","Сухая земля","Тропа"};
         static readonly string[] Species={"Малая ель","Средняя ель","Высокая ель","Сухостой"};
         static readonly string[] Sides={"Все стороны","Север","Восток","Юг","Запад"};
@@ -55,14 +55,15 @@ namespace Forest.Maps
                 },210,436);
                 Slider("Начальная высота, м",532,startLevel,0,draft.ceiling,v=>startLevel=v,false,null,210,436);
                 ChargeSlider(606,210,draft.phoneCharge,v=>draft.phoneCharge=v);
-                TextAt("ОСНОВА ПОВЕРХНОСТИ",730,300,450,44,18,Accent,true);
+                TextAt("ОСНОВА ПОВЕРХНОСТИ",730,282,450,40,18,Accent,true);
                 for(int i=0;i<4;i++)
                 {
-                    int k=i,x=730+i%2*238,y=358+i/2*152;
-                    Button("",x,y,224,142,()=>{baseLayer=k; Show(Page.Create);},baseLayer==i?Active:Normal);
-                    ImageAt(catalog.soils[Math.Min(i,2)],x+8,y+8,208,92,i);
-                    TextAt(Soils[i],x,y+100,224,40,18,Luna.Ink,true,true);
+                    int k=i,x=730+i%2*238,y=330+i/2*114;
+                    Button("",x,y,224,108,()=>{baseLayer=k; Show(Page.Create);},baseLayer==i?Active:Normal);
+                    ImageAt(catalog.soils[Math.Min(i,2)],x+8,y+6,208,65,i);
+                    TextAt(Soils[i],x,y+71,224,34,17,Luna.Ink,true,true);
                 }
+                SkyPicker(draft,730,562,462);
             }
             else
             {
@@ -124,25 +125,34 @@ namespace Forest.Maps
             if(map.chart!=null) ImageAt(Preview(map.chart),46,124,900,690);
             else TextAt("Изображение ещё не создано",80,400,830,70,25,Accent,true,true);
             TextAt($"Север сверху   •   {map.width} × {map.length} м",990,112,426,52,22,Accent,true);
-            TextAt("На снимке сверху коричневые горизонтали показывают перепад высоты в 5 м.",990,522,406,94,18,Luna.Muted);
+            TextAt("Белый крест на зелёном круге — эвакуация. Коричневые горизонтали идут через 5 м.",990,522,406,94,18,Luna.Muted);
             TextAt(map.chart==null?"Загрузите изображение или сделайте снимок сверху.":
                 $"{map.chart.width} × {map.chart.height} пикс.\n"+(map.stale?"Устарела после изменений.":"Пропорции совпадают.")+
                 "\nСверьте углы и ориентиры с видом сверху.",990,178,400,142,20);
             Button("Сгенерировать сверху",990,352,406,64,()=>SetChart(Pictures.Capture(view,world,true)),Active);
             Button("Загрузить PNG или JPG",990,432,406,64,()=>{
                 string path=WindowsFiles.Choose(picture:true);
-                if(path!=null) SetChart(Pictures.Import(path,2048));
+                if(path!=null)
+                {
+                    var picture=Pictures.Import(path,2048);
+                    if(!map.Fits(picture)) { Message("Проверьте размеры и пропорции карты.");return; }
+                    ReplaceChart(picture,false);
+                }
             });
             Button("Вернуться в редактор",990,752,406,66,()=>Show(Page.Edit));
         }
         void SetChart(Picture picture)
+            =>ReplaceChart(picture,true);
+        void ReplaceChart(Picture picture,bool generated)
         {
             if(!map.Fits(picture)) { Message("Пропорции не совпадают с границами карты или сторона меньше 64 пикс."); return; }
             var old=map.chart;
             bool stale=map.stale;
-            history.Add(()=>{ (map.chart,old)=(old,map.chart); (map.stale,stale)=(stale,map.stale); },
+            bool auto=map.automaticChart;
+            history.Add(()=>{ (map.chart,old)=(old,map.chart); (map.stale,stale)=(stale,map.stale);
+                (map.automaticChart,auto)=(auto,map.automaticChart); },
                 Math.Max(old?.rgb.Length??0,picture.rgb.Length));
-            map.chart=picture; map.stale=false;
+            map.chart=picture; map.stale=false; map.automaticChart=generated;
             Change(); Show(Page.Chart);
         }
 
@@ -167,11 +177,11 @@ namespace Forest.Maps
             for(int i=0;i<Names.Length;i++)
             {
                 Tool t=(Tool)i;
-                Button(Names[i],10,132+i*40+(i>=6?8:0)+(i>=12?8:0),190,36,()=>{
+                Button(Names[i],10,130+i*35+(i>=6?5:0)+(i>=12?5:0),190,32,()=>{
                     brush.tool=t;
                     if(t>=Tool.Select && t<Tool.Walls) { zonesVisible=true; Markers(); }
                     Show(Page.Edit);
-                },brush.tool==t?Active:Normal,17);
+                },brush.tool==t?Active:Normal,16);
             }
             TextAt(map.title,228,82,420,40,21,Luna.Ink,true);
             Button(zonesVisible?"Скрыть зоны":"Показать зоны",658,86,146,32,()=>{
@@ -191,6 +201,8 @@ namespace Forest.Maps
         {
             var b=brush;
             if(b.tool==Tool.Walls) { Walls(); return; }
+            if(b.tool==Tool.Light) { LightPanel(); return; }
+            if(b.tool==Tool.Model || b.tool==Tool.Speaker) { Palette(b.tool==Tool.Model); return; }
             if(b.tool>=Tool.Select) { Inspector(); return; }
             if(b.tool==Tool.Sample) { Hint("Щёлкните по местности, чтобы взять высоту для следующего мазка."); return; }
             if(b.tool!=Tool.Tree)

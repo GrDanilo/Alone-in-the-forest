@@ -6,7 +6,7 @@ using Random=UnityEngine.Random;
 namespace Forest.Maps
 {
     internal enum Tool { Raise, Lower, Smooth, Flatten, Level, Sample, Paint, Tree, Forest, ClearTrees,
-        Grass, Mow, Select, Start, Signal, Exit, Walls }
+        Grass, Mow, Select, Start, Signal, Exit, Model, Speaker, Walls, Light }
 
     // A command swaps its saved state with the current one, so redo needs no second copy.
     internal sealed class History

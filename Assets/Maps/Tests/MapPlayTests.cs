@@ -21,6 +21,85 @@ public sealed class MapPlayTests
     static object Call(object obj,string method,params object[] args)=>obj.GetType().GetMethod(method,Flags).Invoke(obj,args);
 
     [UnityTest,Timeout(120000)]
+    public IEnumerator SceneryAndWater()
+    {
+        yield return SceneManager.LoadSceneAsync("Menu");
+        yield return null;
+        Call(Find("Phone.OperatorConsole"),"OpenDesk",true);
+        var desk=Find("Maps.MapDesk");
+        var doc=Get(desk,"draft");
+        Call(doc,"Allocate",10f,0);
+        var sky=Activator.CreateInstance(Game("Maps.Picture"));
+        Set(sky,"width",16);Set(sky,"height",8);
+        Set(sky,"rgb",Enumerable.Repeat((byte)170,384).ToArray());
+        var weather=Get(doc,"weather");
+        Set(weather,"sky",-1);Set(weather,"panorama",sky);
+        Set(weather,"pitch",32f);Set(weather,"yaw",117f);Set(weather,"color",Color.yellow);Set(weather,"intensity",2.4f);
+        Set(doc,"weather",weather);
+        var shape=Activator.CreateInstance(Game("Maps.Geometry"));
+        Set(shape,"name","Тестовый навес");
+        Set(shape,"points",new[]{Vector3.zero,Vector3.right,Vector3.up,Vector3.forward});
+        Set(shape,"indices",new[]{0,2,1,0,1,3,0,3,2,1,2,3});
+        ((IList)Get(doc,"models")).Add(shape);
+        var recording=Activator.CreateInstance(Game("Maps.Recording"));
+        Set(recording,"name","Звук");Set(recording,"rate",8000);Set(recording,"mono",new byte[16000]);
+        ((IList)Get(doc,"audio")).Add(recording);
+        Call(desk,"Edit",doc,true);
+        object Add(string kind,int asset,float x)
+        {
+            var m=Call(desk,"SceneryAt",Enum.Parse(Game("Maps.Kind"),kind),new Vector3(x,10,75));
+            Set(m,"asset",asset);
+            if(kind=="Start" || kind=="Exit")Set(m,"offset",0f);
+            Call(desk,"Add",m);return m;
+        }
+        Add("Start",0,90);Add("Exit",0,160);
+        Add("Model",0,110);
+        for(int i=1;i<=5;i++)Add("Model",i,180+i*20);
+        Add("Speaker",-1,125);
+        var obj=Add("Model",-1,130);
+        yield return null;
+        Assert.AreEqual(16,RenderSettings.skybox.GetTexture("_MainTex").width);
+        var mesh=GameObject.Find("Тестовый навес").GetComponent<MeshCollider>();
+        Assert.IsTrue(mesh.enabled && mesh.sharedMesh.vertexCount==4);
+        var list=(IList)Get(doc,"objects");
+        var old=list[list.Count-1];Set(obj,"intangible",true);Set(obj,"scale",3f);
+        list[list.Count-1]=obj;
+        Call(desk,"Commit",old);
+        Assert.IsFalse(mesh.enabled);
+        Assert.AreEqual(3,mesh.transform.localScale.x);
+        Call(desk,"Undo",false);
+        Assert.IsTrue(mesh.enabled);
+        var water=GameObject.Find("Вода");
+        Assert.AreEqual(.5f,water.transform.position.y-water.GetComponent<BoxCollider>().bounds.max.y,.001f);
+        Assert.AreEqual("Forest/Lake",water.GetComponent<Renderer>().sharedMaterial.shader.name);
+        var chart=Game("Maps.Pictures").GetMethod("Capture",Flags).Invoke(null,new[]{Get(desk,"view"),Get(desk,"world"),true});
+        Call(desk,"SetChart",chart);
+        Call(desk,"Add",list[1]);
+        Assert.IsTrue((bool)Get(doc,"stale"));
+        Call(desk,"Undo",false);
+        Assert.IsFalse((bool)Get(doc,"stale"));
+        Call(desk,"Launch",doc);
+        for(int i=0;i<600 && SceneManager.GetActiveScene().name!="CustomMap";i++) yield return null;
+        yield return null;yield return null;
+        Assert.AreEqual("CustomMap",SceneManager.GetActiveScene().name);
+        var sun=SceneManager.GetActiveScene().GetRootGameObjects().Select(r=>r.GetComponent<Light>()).First(l=>l);
+        Assert.AreEqual(2.4f,sun.intensity);
+        Assert.AreEqual(Color.yellow,sun.color);
+        Assert.Less(Quaternion.Angle(Quaternion.Euler(32,117,0),sun.transform.rotation),.1f);
+        var audio=GameObject.Find("Звук").GetComponent<AudioSource>();
+        Assert.IsTrue(audio.loop && audio.clip.samples==8000 && audio.spatialBlend==1 && audio.volume==.65f && audio.maxDistance==35);
+        Assert.IsTrue(GameObject.Find("Тестовый навес").GetComponent<MeshCollider>().enabled);
+        Assert.AreEqual(1,UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None).Length);
+        yield return SceneManager.LoadSceneAsync("Menu");yield return null;
+        Call(Find("Maps.MapDesk"),"Leave");yield return null;
+        yield return SceneManager.LoadSceneAsync("SampleScene");yield return null;
+        var lake=(Component)Find("Maps.LakeReflection");
+        Assert.AreEqual(3.432757f,lake.transform.position.y,.001f);
+        Assert.AreEqual(.5f,lake.transform.position.y-lake.GetComponent<BoxCollider>().bounds.max.y,.001f);
+        yield return SceneManager.LoadSceneAsync("Menu");
+    }
+
+    [UnityTest,Timeout(120000)]
     public IEnumerator EditAndTrain()
     {
         yield return SceneManager.LoadSceneAsync("Menu");

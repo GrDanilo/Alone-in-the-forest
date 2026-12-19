@@ -461,6 +461,7 @@ namespace Forest.Maps
                 {
                     ready=new GameObject("Лес").AddComponent<MapWorld>();
                     ready.Build(d,catalog);
+                    ready.CheckStarts();
                     ready.Zones();
                     ready.gameObject.SetActive(false);
                 }

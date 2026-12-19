@@ -7,7 +7,7 @@ using Forest.Phone;
 namespace Forest.Maps
 {
     // One owner for runtime-only Unity assets. Never modify catalogue assets.
-    public sealed class MapWorld : MonoBehaviour
+    public sealed partial class MapWorld : MonoBehaviour
     {
         public Terrain terrain;
         public TerrainData data;
@@ -26,6 +26,7 @@ namespace Forest.Maps
         static void Release(Object item) { if(Application.isPlaying) Destroy(item); else DestroyImmediate(item); }
         void OnDestroy()
         {
+            if(texture) Release(texture);
             foreach(var asset in owned) if(asset) Release(asset);
             foreach(var texture in images) if(texture) Release(texture);
         }
@@ -39,6 +40,8 @@ namespace Forest.Maps
         public void Build(MapData document,ForestCatalog resources)
         {
             map=document;
+            scenery=SceneryCatalog.Load();
+            if(!scenery)throw new System.IO.InvalidDataException("Каталог окружения недоступен.");
             catalog=resources;
             data=Own(new TerrainData());
             data.heightmapResolution=MapData.H;
@@ -81,6 +84,7 @@ namespace Forest.Maps
                 renderer.sharedMaterial=materials[i]=Own(new Material(catalog.wall));
             }
             RefreshWalls();
+            SyncItems();
         }
 
         DetailPrototype Grass(float min,float max,Color tint) => new()
@@ -185,7 +189,7 @@ namespace Forest.Maps
         {
             foreach(var o in map.objects)
             {
-                if(o.kind==Kind.Start) continue;
+                if(o.kind!=Kind.Signal && o.kind!=Kind.Exit) continue;
                 var go=Trigger(o.kind.ToString(),o.Center(data.GetInterpolatedHeight(o.x/map.width,o.z/map.length)),o.size);
                 go.transform.rotation=o.Rotation;
                 if(o.kind==Kind.Signal)

@@ -28,7 +28,9 @@ namespace Forest.Maps
             w.gameObject.SetActive(true);
             var controller=w.gameObject.AddComponent<Training>();
             controller.world=w;
-            var starts=w.map.objects.Where(w.map.Safe).ToArray();
+            w.Lighting(scene.GetRootGameObjects().Select(r=>r.GetComponent<Light>()).First(l=>l && l.type==LightType.Directional));
+            w.SyncItems(true);
+            var starts=w.starts;
             var point=starts[Random.Range(0,starts.Length)];
             var position=new Vector3(point.x,0,point.z);
             position.y=w.terrain.SampleHeight(position)+.12f;

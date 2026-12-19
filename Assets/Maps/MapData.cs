@@ -51,6 +51,7 @@ namespace Forest.Maps
         public string title = "Новый лес";
         public int width=500, length=500, ceiling=80;
         public int phoneCharge=100;
+        public int phoneMinute=12*60; // Minutes since midnight. -1 follows the PC clock.
         public Weather weather=Weather.Day;
         public bool automaticChart;
         public readonly List<Recording> audio=new();

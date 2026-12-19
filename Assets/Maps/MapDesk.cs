@@ -35,7 +35,8 @@ namespace Forest.Maps
         Text footer,entry;
         string nameInput;
         Text cardName;
-        bool typing;
+        enum Field { None, Name, Time }
+        Field editing;
         Keyboard keyboard;
         readonly List<Texture2D> previews=new();
         readonly List<(Image box,Face tint,Action click)> buttons=new();
@@ -118,9 +119,28 @@ namespace Forest.Maps
         void Change() { dirty=true; Message("Есть несохранённые изменения"); }
         void Typed(char c)
         {
-            if(!typing || !entry || char.IsControl(c) || char.IsSurrogate(c) || nameInput.Length>=48) return;
+            if(editing==Field.Time)
+            {
+                if(c>='0' && c<='9')
+                {
+                    if(replaceTime || timeInput==null)timeInput="";
+                    replaceTime=false;
+                    if(timeInput.Length<4)timeInput+=c;
+                }
+                else if(c==':' && timeInput?.Length==1)timeInput="0"+timeInput;
+                else return;
+                DrawTime();
+                return;
+            }
+            if(editing!=Field.Name || !entry || char.IsControl(c) || char.IsSurrogate(c) || nameInput.Length>=48) return;
             nameInput+=c;
             entry.text=nameInput+"│";
+        }
+        void FinishTyping()
+        {
+            if(editing==Field.Name && entry)entry.text=nameInput;
+            editing=Field.None;
+            if(timeEntry)DrawTime();
         }
         void Update()
         {
@@ -145,13 +165,27 @@ namespace Forest.Maps
                 }
                 return;
             }
-            if(typing && key!=null)
+            if(editing!=Field.None && key!=null)
             {
-                if(key.ctrlKey.isPressed && key.aKey.wasPressedThisFrame) nameInput="";
-                if(key.backspaceKey.wasPressedThisFrame && nameInput.Length>0) nameInput=nameInput[..^1];
-                entry.text=nameInput+"│";
-                if(cardName) cardName.text=nameInput;
-                if(key.enterKey.wasPressedThisFrame) { typing=false; entry.text=nameInput; }
+                bool clear=key.ctrlKey.isPressed && key.aKey.wasPressedThisFrame;
+                bool back=key.backspaceKey.wasPressedThisFrame;
+                if(editing==Field.Time)
+                {
+                    if(clear || back)
+                    {
+                        timeInput=clear || string.IsNullOrEmpty(timeInput)?"":timeInput[..^1];
+                        replaceTime=false;
+                        DrawTime();
+                    }
+                }
+                else
+                {
+                    if(clear) nameInput="";
+                    if(back && nameInput.Length>0) nameInput=nameInput[..^1];
+                    entry.text=nameInput+"│";
+                    if(cardName) cardName.text=nameInput;
+                }
+                if(key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) FinishTyping();
             }
             if(key!=null && key.escapeKey.wasPressedThisFrame && !stroke && !moving)
             {
@@ -169,7 +203,7 @@ namespace Forest.Maps
                 if(over && !stroke && !moving) effects?.Point(b.box,m.leftButton.wasPressedThisFrame,b.tint==Face.Go);
                 if(over && m.leftButton.wasPressedThisFrame && !stroke && !moving)
                 {
-                    typing=false;
+                    FinishTyping();
                     b.click();
                     return;
                 }
@@ -246,7 +280,8 @@ namespace Forest.Maps
         }
         void Show(Page next)
         {
-            typing=false;
+            editing=Field.None;
+            timeEntry=null;
             page=next;
             buttons.Clear();
             FreePreview();

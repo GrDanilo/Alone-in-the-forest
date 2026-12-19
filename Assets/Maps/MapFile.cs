@@ -10,7 +10,7 @@ namespace Forest.Maps
     // V2 adds charge. V3 appends environment, embedded media and placement parameters.
     public static partial class MapFile
     {
-        const int Limit=160*1024*1024, Magic=0x46544941, Version=3;
+        const int Limit=160*1024*1024, Magic=0x46544941, Version=4;
         static readonly Encoding Utf8 = new UTF8Encoding(false,true);
         public static string Folder => Path.Combine(Application.persistentDataPath,"Maps");
         public static string PathFor(Guid id) => Path.Combine(Folder,id.ToString("N")+".aitf");
@@ -41,6 +41,7 @@ namespace Forest.Maps
             Size(d);
             CheckExtras(d);
             Require(d.phoneCharge>=0 && d.phoneCharge<=100,"начальный заряд телефона");
+            Require(d.phoneMinute>=-1 && d.phoneMinute<24*60,"начальное время телефона");
             Require(d.trees.Count<=MapData.MaxTrees && d.objects.Count<=MapData.MaxMarkers,"число объектов");
             foreach(var t in d.trees)
                 Require(Range(t.x,0,d.width) && Range(t.z,0,d.length) && Range(t.type,0,3) &&
@@ -137,6 +138,7 @@ namespace Forest.Maps
             PictureOut(w,d.chart);
             w.Write((byte)d.phoneCharge);
             ExtrasOut(w,d);
+            w.Write((short)d.phoneMinute);
         }
 
         public static void Save(string path,MapData d)
@@ -215,6 +217,7 @@ namespace Forest.Maps
             d.phoneCharge=version==1?100:r.ReadByte();
             if(version>=3)ExtrasIn(r,d);
             else Require(d.objects.All(o=>(int)o.kind<=2),"тип объекта старой версии");
+            d.phoneMinute=version>=4?r.ReadInt16():-1;
             Require(file.Position==file.Length-32,"длина данных");
             Check(d);
             file.Position=0;

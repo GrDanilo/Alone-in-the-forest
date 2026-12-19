@@ -46,6 +46,7 @@ namespace Forest.Maps
             Physics.SyncTransforms();
             var console=Instantiate(Resources.Load<OperatorConsole>("OperatorConsole"));
             console.initialCharge=w.map.phoneCharge;
+            console.initialMinute=w.map.phoneMinute;
             console.map=w.Own(w.map.chart.Texture());
         }
 

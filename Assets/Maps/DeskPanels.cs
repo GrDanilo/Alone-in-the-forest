@@ -18,10 +18,51 @@ namespace Forest.Maps
         float startLevel;
         Picture pendingIcon;
         int pendingCharge;
+        Text timeEntry;
+        string timeInput;
+        bool replaceTime;
+
+        void ReadTime(int minute)
+        {
+            timeInput=minute<0?null:$"{minute/60:00}{minute%60:00}";
+        }
+        void DrawTime()
+        {
+            string value=timeInput==null?"Авто":timeInput.PadRight(4,'_').Insert(2,":");
+            timeEntry.text=editing==Field.Time?value+"│":value;
+        }
+        void TimeField(int x,int y)
+        {
+            TextAt("Время телефона, ЧЧ:ММ",x,y,210,44,17,Luna.Ink,true);
+            Button("",x+216,y,110,44,()=>{
+                editing=Field.Time;
+                replaceTime=true;
+                DrawTime();
+            },Face.Field);
+            timeEntry=TextAt("",x+218,y,106,44,22,Accent,true,true);
+            DrawTime();
+            Button("Как на ПК",x+334,y,102,44,()=>{timeInput=null; DrawTime();},Normal,16);
+        }
+        bool TryTime(out int minute)
+        {
+            minute=-1;
+            if(timeInput==null)return true;
+            if(timeInput.Length!=4 || !int.TryParse(timeInput,out int digits) || digits/100>23 || digits%100>59)
+            {
+                Message("Введите время от 00:00 до 23:59 или выберите «Как на ПК».");
+                editing=Field.Time;
+                replaceTime=true;
+                DrawTime();
+                return false;
+            }
+            minute=digits/100*60+digits%100;
+            return true;
+        }
 
         void New()
         {
             draft=new MapData();
+            ReadTime(draft.phoneMinute);
             baseLayer=0; startLevel=10;
             nameInput=draft.title;
             Message("");
@@ -31,6 +72,7 @@ namespace Forest.Maps
         {
             pendingIcon=map.icon;
             pendingCharge=map.phoneCharge;
+            ReadTime(map.phoneMinute);
             nameInput=map.title+(copy?" копия":"");
             if(nameInput.Length>48) nameInput=nameInput[..48];
             Show(copy?Page.SaveAs:Page.Props);
@@ -44,17 +86,18 @@ namespace Forest.Maps
             UI.ShadowText(TextAt(create?"Новая местность":copy?"Сохранить копию":"Свойства карты",208,35,1040,66,29,Luna.Paper,true));
             Box(160,134,1120,570);
             TextAt("НАЗВАНИЕ     /     до 48 знаков   •   Ctrl+A для очистки",210,164,960,32,17,Accent,true);
-            Button("",210,208,1010,58,()=>{typing=true; entry.text=nameInput+"│";},Face.Field);
+            Button("",210,208,1010,58,()=>{editing=Field.Name; entry.text=nameInput+"│";},Face.Field);
             entry=TextAt(nameInput,230,208,970,58,24);
             if(create)
             {
-                Slider("Ширина, м",310,draft.width,100,800,v=>draft.width=(int)v,true,null,210,436);
-                Slider("Длина, м",384,draft.length,100,800,v=>draft.length=(int)v,true,null,210,436);
-                Slider("Макс. высота, м",458,draft.ceiling,10,200,v=>draft.ceiling=(int)v,true,()=>{
+                Slider("Ширина, м",290,draft.width,100,800,v=>draft.width=(int)v,true,null,210,436);
+                Slider("Длина, м",354,draft.length,100,800,v=>draft.length=(int)v,true,null,210,436);
+                Slider("Макс. высота, м",418,draft.ceiling,10,200,v=>draft.ceiling=(int)v,true,()=>{
                     startLevel=Math.Min(startLevel,draft.ceiling); Show(Page.Create);
                 },210,436);
-                Slider("Начальная высота, м",532,startLevel,0,draft.ceiling,v=>startLevel=v,false,null,210,436);
-                ChargeSlider(606,210,draft.phoneCharge,v=>draft.phoneCharge=v);
+                Slider("Начальная высота, м",482,startLevel,0,draft.ceiling,v=>startLevel=v,false,null,210,436);
+                ChargeSlider(546,210,draft.phoneCharge,v=>draft.phoneCharge=v);
+                TimeField(210,634);
                 TextAt("ОСНОВА ПОВЕРХНОСТИ",730,282,450,40,18,Accent,true);
                 for(int i=0;i<4;i++)
                 {
@@ -71,25 +114,32 @@ namespace Forest.Maps
                 ImageAt(Preview(pendingIcon),220,318,428,244);
                 cardName=TextAt(nameInput,228,570,412,60,23,Luna.Ink,true,true);
                 TextAt($"{map.width} × {map.length} м    /    до {map.ceiling} м\nДеревьев  {map.trees.Count}     Объектов  {map.objects.Count}",
-                    712,320,480,100,22,Accent);
+                    712,286,480,80,22,Accent);
                 if(!copy)
                 {
-                    Button("Загрузить обложку",712,444,454,60,()=>{
+                    Button("Загрузить обложку",712,380,454,55,()=>{
                         string path=WindowsFiles.Choose(picture:true);
                         if(path!=null) { pendingIcon=Pictures.Import(path,384); Show(Page.Props); }
                     });
-                    Button("Снимок текущего вида",712,520,454,60,()=>{
+                    Button("Снимок текущего вида",712,449,454,55,()=>{
                         pendingIcon=Pictures.Capture(view,world,false); Show(Page.Props);
                     });
-                    ChargeSlider(600,712,pendingCharge,v=>pendingCharge=v);
+                    TimeField(712,634);
+                    ChargeSlider(536,712,pendingCharge,v=>pendingCharge=v);
                 }
-                else TextAt($"Начальный заряд телефона VR-игрока     {map.phoneCharge} %",712,448,480,60,19);
+                else
+                {
+                    TextAt($"Начальный заряд телефона VR-игрока     {map.phoneCharge} %",712,448,480,60,19);
+                    TextAt("Время телефона     "+(timeInput?.Insert(2,":")??"Как на ПК"),712,510,480,60,19);
+                }
             }
             Button("Отмена",160,746,270,66,()=>{ if(create) Library(); else Show(Page.Edit); });
             Button(create?"Создать":copy?"Сохранить копию":"Применить",898,746,382,66,()=>{
                 if(string.IsNullOrWhiteSpace(nameInput)) { Message("Введите название карты."); return; }
+                if(!TryTime(out int minute))return;
                 if(create)
                 {
+                    draft.phoneMinute=minute;
                     draft.title=nameInput.Trim();
                     draft.Allocate(startLevel,baseLayer);
                     Edit(draft,true);
@@ -101,12 +151,15 @@ namespace Forest.Maps
                     var icon=map.icon;
                     string title=map.title;
                     int charge=map.phoneCharge;
+                    int oldMinute=map.phoneMinute;
                     history.Add(()=>{
                         (icon,map.icon)=(map.icon,icon);
                         (title,map.title)=(map.title,title);
                         (charge,map.phoneCharge)=(map.phoneCharge,charge);
+                        (oldMinute,map.phoneMinute)=(map.phoneMinute,oldMinute);
                     },900000);
                     map.phoneCharge=pendingCharge;
+                    map.phoneMinute=minute;
                     map.title=nameInput.Trim();
                     map.icon=pendingIcon;
                     Change(); Show(Page.Edit);

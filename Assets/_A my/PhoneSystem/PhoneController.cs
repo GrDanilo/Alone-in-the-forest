@@ -32,10 +32,12 @@ namespace Forest.Phone
         Image callButton,lightButton;
         readonly Image[] bars=new Image[5];
         double started,last,noticeUntil,warnUntil;
+        double clockStarted;
+        int initialMinute,shownMinute=-1;
         string notice;
         int previousPower=-1,previousBars=-1,previousSecond=-1;
         bool docked;
-        public void Setup(Transform cameraHead,Transform[] fingers)
+        public void Setup(Transform cameraHead,Transform[] fingers,int startMinute=-1)
         {
             head=cameraHead;
             tips=fingers;
@@ -49,9 +51,20 @@ namespace Forest.Phone
                 if(!grab.isSelected) { body.isKinematic=false; body.useGravity=true; body.WakeUp(); }
             });
             CreateDisplay();
-            last=Time.realtimeSinceStartupAsDouble;
+            initialMinute=startMinute;
+            clockStarted=last=Time.realtimeSinceStartupAsDouble;
+            UpdateClock(last);
             ReturnPhone();
             Refresh();
+        }
+        void UpdateClock(double now)
+        {
+            // Count whole minutes from this training, independent of calls and Time.timeScale.
+            int minute=initialMinute<0 ? (int)DateTime.Now.TimeOfDay.TotalMinutes
+                : (initialMinute+(int)((now-clockStarted)/60))%(24*60);
+            if(minute==shownMinute)return;
+            shownMinute=minute;
+            clock.text=$"{minute/60:00}:{minute%60:00}";
         }
         public void ReturnPhone()
         {
@@ -207,11 +220,12 @@ namespace Forest.Phone
                     transform.TransformPoint(0,-.071f,-.005f),head.TransformPoint(mouthOffset))));
             }
             if(notice!=null && Time.unscaledTimeAsDouble>noticeUntil) { notice=null; Refresh(); }
+            if(initialMinute>=0)UpdateClock(now);
             int second=(int)(Time.unscaledTimeAsDouble-started);
             if(second!=previousSecond)
             {
                 previousSecond=second;
-                clock.text=DateTime.Now.ToString("HH:mm");
+                if(initialMinute<0)UpdateClock(now);
                 if(State==CallState.Connected)
                 {
                     Duration=$"{second/60:00}:{second%60:00}";

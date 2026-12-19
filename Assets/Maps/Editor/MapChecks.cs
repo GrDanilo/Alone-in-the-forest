@@ -41,8 +41,17 @@ public static class MapChecks
             MapFile.Save(path,d);
             d.title+=" 2";
             d.phoneCharge=37;
+            d.phoneMinute=1439;
             MapFile.Save(path,d);
             Check(MapFile.Load(path).phoneCharge==37,"initial charge");
+            Check(MapFile.Load(path).phoneMinute==1439,"initial clock 23:59");
+            foreach(int invalid in new[]{-2,1440})
+            {
+                d.phoneMinute=invalid;
+                try { MapFile.Save(path,d); throw new Exception("invalid start time"); }
+                catch(InvalidDataException) { Check(MapFile.Load(path).phoneMinute==1439,"reject start time "+invalid); }
+            }
+            d.phoneMinute=1439;
             d.phoneCharge=-1;
             try { MapFile.Save(path,d); throw new Exception("negative charge"); }
             catch(InvalidDataException) { Check(MapFile.Load(path).phoneCharge==37,"reject negative charge"); }
@@ -83,12 +92,19 @@ public static class MapChecks
                 output.Write(hash,0,hash.Length);
             }
             // The empty V3 extension has a flag, seven 32-bit values and three zero lengths.
-            int v2=data.Length-32-41;
+            int v3=data.Length-32-sizeof(short);
+            int v2=v3-41;
+            Fixture(3,v3);
+            Check(MapFile.Load(path).phoneMinute==-1,"legacy v3 follows PC clock");
+            data[v3]=0xa0; data[v3+1]=5;
+            Fixture(4,v3+2);
+            Rejected("reject 24:00 in file");
             Fixture(1,v2-1);
             var legacy=MapFile.Load(path);
-            Check(legacy.phoneCharge==100 && legacy.id==d.id && legacy.chart.width==128,"v1 defaults to 100");
+            Check(legacy.phoneCharge==100 && legacy.phoneMinute==-1 && legacy.id==d.id && legacy.chart.width==128,"v1 defaults to 100");
             Fixture(2,v2);
-            Check(MapFile.Load(path).phoneCharge==37 && MapFile.Load(path).weather.intensity==1.35f,"legacy v2");
+            var old=MapFile.Load(path);
+            Check(old.phoneCharge==37 && old.weather.intensity==1.35f && old.phoneMinute==-1,"legacy v2");
             data[v2-1]=101;
             Fixture(2,v2);
             Rejected("reject 101 percent");
@@ -136,11 +152,13 @@ public static class MapChecks
         d.objects.Add(new Marker{kind=Kind.Speaker,asset=-1,x=5,z=8,size=Vector3.one,volume=.42f,range=77});
         d.objects.Add(new Marker{kind=Kind.Model,asset=-1,x=8,z=12,size=Vector3.one,scale=2,intangible=true,pitch=17,roll=5});
         d.automaticChart=true;
+        d.phoneMinute=0;
         MapFile.Save(path,d);
         var copy=MapFile.Load(path);
+        Check(copy.phoneMinute==0,"midnight with embedded media");
         Check(copy.automaticChart && copy.weather.sky==-1 && copy.weather.color==Color.cyan && copy.weather.panorama.rgb.Length==96 &&
               copy.models[0].indices.SequenceEqual(g.indices) && copy.audio[0].mono.SequenceEqual(d.audio[0].mono) &&
-              copy.objects[^1].intangible && copy.objects[^1].pitch==17 && copy.objects[^2].range==77,"v3 scenery roundtrip");
+              copy.objects[^1].intangible && copy.objects[^1].pitch==17 && copy.objects[^2].range==77,"scenery roundtrip");
         var chart=new Picture{width=200,height=100,rgb=new byte[60000]};
         Pictures.Exits(chart,d);
         Check(chart.rgb[3*(8*200+40)]==255 && chart.rgb[0]==0 && chart.rgb[3*(8*200+8)]==0,"evacuation overlay");

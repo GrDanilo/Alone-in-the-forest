@@ -238,12 +238,21 @@ public sealed class MapPlayTests
         Click(actions.Count-3); // Start dragging the last slider in Properties.
         ((Action<float>)Get(desk,"drag"))(.37f);
         Set(desk,"drag",null);
+        Click(actions.Count-5); // Time field, next to the PC clock button.
+        foreach(char c in "24:00")Call(desk,"Typed",c);
+        Click(actions.Count-1);
+        Assert.AreEqual("Props",Get(desk,"page").ToString(),"reject invalid time");
+        foreach(char c in "23:59")Call(desk,"Typed",c);
+        Assert.AreEqual(720,Get(doc,"phoneMinute"),"time is still a preview");
         Assert.AreEqual(100,Get(doc,"phoneCharge"),"only a preview");
         Click(actions.Count-1);
+        Assert.AreEqual(1439,Get(doc,"phoneMinute"));
         Assert.AreEqual(37,Get(doc,"phoneCharge"));
         Call(desk,"Undo",false);
+        Assert.AreEqual(720,Get(doc,"phoneMinute"));
         Assert.AreEqual(100,Get(doc,"phoneCharge"));
         Call(desk,"Undo",true);
+        Assert.AreEqual(1439,Get(doc,"phoneMinute"));
         Assert.AreEqual(37,Get(doc,"phoneCharge"));
         Assert.IsEmpty((IList)Call(doc,"Issues"));
         Call(desk,"Launch",doc);
@@ -258,7 +267,18 @@ public sealed class MapPlayTests
             return (double)battery.GetType().GetProperty("Charge").GetValue(battery);
         }
         Assert.AreEqual(37d,Charge(),"custom phone");
-        Assert.IsNotNull(Find("Phone.PhoneController"));
+        var phone=Find("Phone.PhoneController");
+        string DisplayTime()=>Get(phone,"clock").GetType().GetProperty("text").GetValue(Get(phone,"clock")).ToString();
+        Assert.AreEqual("23:59",DisplayTime());
+        double start=(double)Get(phone,"clockStarted");
+        Call(phone,"UpdateClock",start+59.99);
+        Assert.AreEqual("23:59",DisplayTime());
+        Call(phone,"UpdateClock",start+60);
+        Assert.AreEqual("00:00",DisplayTime());
+        Set(phone,"clockStarted",start-86400-120);
+        Call(phone,"ReturnPhone");
+        yield return null;
+        Assert.AreEqual("00:01",DisplayTime(),"real elapsed time and return phone");
         Assert.IsNotNull(Find("Phone.SignalZone"));
         yield return new WaitForFixedUpdate();
         yield return new WaitForFixedUpdate();
@@ -298,6 +318,8 @@ public sealed class MapPlayTests
         for(int i=0;i<600 && !SceneManager.GetActiveScene().name.Equals("CustomMap");i++) yield return null;
         yield return null;
         Assert.AreEqual(0d,Charge());
+        phone=Find("Phone.PhoneController");
+        Assert.AreEqual("23:59",DisplayTime(),"restart resets clock");
         Assert.IsFalse(((Canvas)Get(Find("Phone.PhoneController"),"display")).enabled);
         GameObject.FindWithTag("Player").transform.position=new Vector3(-1,10.15f,90);
         yield return new WaitForFixedUpdate();
@@ -314,6 +336,7 @@ public sealed class MapPlayTests
             yield return SceneManager.LoadSceneAsync(name);
             yield return null;
             Assert.IsNotNull(Find("Phone.PhoneController"),name);
+            Assert.AreEqual(-1,Get(Find("Phone.PhoneController"),"initialMinute"),name);
             Assert.AreEqual(100d,Charge(),name);
             Assert.IsNull(Find("Maps.Training"),name);
             Assert.AreEqual(3000,((Texture)Get(Find("Phone.OperatorConsole"),"map")).width,name);

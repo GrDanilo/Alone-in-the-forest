@@ -16,6 +16,7 @@ namespace Forest.Phone
         public SignalQuality quality;
         public Texture2D map;
         internal int? initialCharge;
+        internal int initialMinute=-1;
         const int Layer = 30;
         Camera desktop;
         RectTransform root;
@@ -91,7 +92,7 @@ namespace Forest.Phone
                 var fingers=head.transform.parent.GetComponentsInChildren<Transform>(true)
                     .Where(t=>t.name=="Bone.006_end" && t.parent.name=="Index3").ToArray();
                 if(fingers.Length!=2) Debug.LogWarning("Количество кончиков пальцев: "+fingers.Length);
-                phone.Setup(head.transform,fingers);
+                phone.Setup(head.transform,fingers,initialMinute);
                 BuildMap();
                 phone.Changed+=ShowCall;
                 Connect();

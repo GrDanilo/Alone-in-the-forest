@@ -2145,6 +2145,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7596189993425552312}
+  - component: {fileID: 2178308901761023741}
+  - component: {fileID: 8885527879075626553}
   m_Layer: 0
   m_Name: Pickup
   m_TagString: Untagged
@@ -2245,6 +2247,48 @@ Transform:
   - {fileID: 6756622839179251242}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &2178308901761023741
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3409836818613421053}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.86, y: 1.7549614, z: 5.4285483}
+  m_Center: {x: 0, y: 0.37748092, z: -0.016087294}
+--- !u!65 &8885527879075626553
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3409836818613421053}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.86, y: 1, z: 1.3065889}
+  m_Center: {x: 0, y: 1.33, z: 0.65329444}
 --- !u!1 &3483792013743979126
 GameObject:
   m_ObjectHideFlags: 0

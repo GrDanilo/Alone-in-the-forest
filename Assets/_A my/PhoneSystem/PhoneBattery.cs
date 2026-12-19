@@ -9,6 +9,11 @@ namespace Forest.Phone
         [Min(0), Tooltip("Расход фонарика за минуту, %")] public float lightRate = 1;
         public double Charge { get; private set; }
         void Awake() => Charge = initial;
+        internal void SetInitialCharge(int percent)
+        {
+            initial=Mathf.Clamp(percent,0,100);
+            Charge=initial;
+        }
         public void Drain(double seconds, bool talking, bool light)
         {
             Charge = System.Math.Max(0, Charge - seconds *

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0d4fd92bf014b3ea741b9cb3612801c, type: 3}
+  m_Name: ForestCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::Forest.Maps.ForestCatalog
+  ground: {fileID: 8574412962073106934, guid: d6eaaab4629996843b95797f61d650ef, type: 2}
+  soils:
+  - {fileID: 2800000, guid: a51044dfe95257548b466bc35528b878, type: 3}
+  - {fileID: 2800000, guid: 9015343c9bb2cf74083767e91127c98d, type: 3}
+  - {fileID: 2800000, guid: f5d1de47f0f760544a5596ceb8cc895f, type: 3}
+  grass: {fileID: 2800000, guid: cf3069941001b5c46b1f13d4551d0fd9, type: 3}
+  forest: {fileID: 2800000, guid: 89fac7d94dad42e0a3fc81b5e0bc23ea, type: 3}
+  trees:
+  - {fileID: 1364922359172550, guid: 1aaf3ef80841d9c4990a27fee328eb1c, type: 3}
+  - {fileID: 5194964788191487137, guid: 7abde00aba7e73249aab1288303eda95, type: 3}
+  - {fileID: 1743353957770956, guid: 4663d5cca4ed98548946e758cd5979e2, type: 3}
+  - {fileID: 1743353957770956, guid: 82a6bf9ca38d9d443997ccec084ba669, type: 3}
+  rig: {fileID: 715712161904981540, guid: 711b21a77a6b59d4b9cc8814c483f3c5, type: 3}
+  terrain: {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
+  wall: {fileID: 2100000, guid: af4094cbe0fe87344a757bd110417eb4, type: 2}
+  overlay: {fileID: 2100000, guid: 6921ba0ccbbfa5145836dd3f4b33ccb2, type: 2}

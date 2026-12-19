@@ -76,17 +76,20 @@ namespace Forest.Phone
             r.localPosition=new Vector3(0,0,-.0048f);
             r.localScale=Vector3.one*.0001f;
             r.sizeDelta=new Vector2(656,1340);
-            Box(r,"0B1C26",0,0,656,1340);
+            Box(r,Face.Frame,0,0,656,1340);
+            Box(r,Face.Caption,0,599,656,142);
+            Box(r,Face.Group,0,390,626,124);
+            Box(r,Face.Field,0,160,626,292);
             for(int i=0;i<5;i++) bars[i]=Box(r,"FFFFFF",-268+19*i,580+i*5,13,16+i*10);
-            clock=Label(r,"",0,600,210,70,43);
+            clock=Label(r,"",0,600,210,70,43,Luna.Paper);
             power=Label(r,"",205,600,200,70,44);
-            Label(r,"ЭКСТРЕННЫЙ ВЫЗОВ",0,390,630,65,41,"89D9C6",true);
-            title=Label(r,"",0,244,640,105,66,"FFFFFF",true);
+            Label(r,"ЭКСТРЕННЫЙ ВЫЗОВ",0,390,630,65,41,Luna.Blue,true);
+            title=Label(r,"",0,244,640,105,66,Luna.Blue,true);
             subtitle=Label(r,"",0,125,640,92,47);
-            warning=Label(r,"",0,35,630,65,40,"FFD578");
-            callButton=Box(r,"148465",0,-171,540,184);
+            warning=Label(r,"",0,35,630,65,40,Luna.Warning);
+            callButton=Box(r,Face.Go,0,-171,540,184);
             action=Label(callButton.transform,"",0,0,535,140,61,"FFFFFF",true);
-            lightButton=Box(r,"293F51",0,-444,540,156);
+            lightButton=Box(r,Face.Button,0,-444,540,156);
             torch=Label(lightButton.transform,"",0,0,530,130,48);
         }
         void Refresh()
@@ -96,9 +99,10 @@ namespace Forest.Phone
             subtitle.text=State switch {CallState.Ringing=>"Вызов…", CallState.Connected=>Duration,
                 _=>notice??(signal.Strength==0?"Нет сети":"Готов к вызову")};
             action.text=State==CallState.Idle?"Позвонить":"Завершить";
-            callButton.color=Hex(State!=CallState.Idle?"BE3848":signal.Strength==0?"46545D":"13765F");
+            Luna.Style(callButton,State!=CallState.Idle?Face.Stop:signal.Strength==0?Face.Down:Face.Go);
+            action.color=Hex(State==CallState.Idle && signal.Strength==0?Luna.Muted:Luna.Paper);
             torch.text=flashlight.enabled?"Фонарик   ВКЛ":"Фонарик   ВЫКЛ";
-            lightButton.color=Hex(flashlight.enabled?"91620C":"263D4D");
+            Luna.Style(lightButton,flashlight.enabled?Face.Selected:Face.Button);
             Changed?.Invoke();
         }
         void Notify(string message)
@@ -177,7 +181,7 @@ namespace Forest.Phone
             {
                 power.text=percent+"%";
                 previousPower=percent;
-                power.color=Hex(percent<=20?"FFB35C":"FFFFFF");
+                power.color=Hex(percent<=20?"FFE65B":"FFFFFF");
                 if((before>20 && percent<=20)||(before>10 && percent<=10)||(before>5 && percent<=5))
                 {
                     warning.text="Низкий заряд • "+percent+"%";
@@ -188,7 +192,7 @@ namespace Forest.Phone
             if(signal.Strength!=previousBars)
             {
                 previousBars=signal.Strength;
-                for(int i=0;i<5;i++) bars[i].color=Hex(i<previousBars?"E8FFF7":"3B4D58");
+                for(int i=0;i<5;i++) bars[i].color=Hex(i<previousBars?"FFFFFF":"17387A");
                 if(previousBars==0) End("Связь потеряна");
                 Refresh();
             }

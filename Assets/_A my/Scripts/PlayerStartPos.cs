@@ -9,10 +9,12 @@ public class PlayerStartPos : MonoBehaviour
 
     private void Awake() 
     {
-        int rand = Random.Range(0, 5);
-        Debug.Log(rand);
-        SpawnPositions[rand].SetActive(true);
+        if (SpawnPositions == null) return;
+        var choices = System.Array.FindAll(SpawnPositions, point => point != null);
+        if (choices.Length == 0) return;
+        int rand = Random.Range(0, choices.Length);
+        choices[rand].SetActive(true);
         if (PlayerPos != null)
-            PlayerPos.transform.position = SpawnPositions[rand].transform.position;
+            PlayerPos.transform.position = choices[rand].transform.position;
     }
 }

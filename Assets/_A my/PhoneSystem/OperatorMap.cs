@@ -21,7 +21,7 @@ namespace Forest.Phone
             var zones=System.Array.FindAll(FindObjectsByType<SignalZone>(FindObjectsSortMode.None),
                 z=>z.gameObject.scene==gameObject.scene && z.transform.Find("Floor"));
             System.Array.Sort(zones,(a,b)=>a.transform.position.z.CompareTo(b.transform.position.z));
-            Label(chart,"ПРОВЕРКА КАЧЕСТВА СВЯЗИ",0,160,1200,54,30,"9AD9C9",true);
+            Label(chart,"ПРОВЕРКА КАЧЕСТВА СВЯЗИ",0,160,1200,54,30,Luna.Blue,true);
             for(int i=0;i<zones.Length;i++)
             {
                 var zone=zones[i];
@@ -29,42 +29,54 @@ namespace Forest.Phone
                 tile.color=zone.transform.Find("Floor").GetComponent<Renderer>().sharedMaterial.color;
                 Label(tile.transform,zone.strength.ToString(),0,0,160,100,66,"101D26",true);
             }
-            Label(chart,"Старт",-(zones.Length-1)*90,-135,170,54,24,"FFFFFF",true);
-            Label(chart,"Нет сети",(zones.Length-1)*90,-135,170,54,24,"FFFFFF",true);
-            Label(chart,"F2   •   Вернуться в меню после завершения вызова",0,-230,1200,50,21,"9CB6BD");
+            Label(chart,"Старт",-(zones.Length-1)*90,-135,170,54,24,Luna.Ink,true);
+            Label(chart,"Нет сети",(zones.Length-1)*90,-135,170,54,24,Luna.Ink,true);
+            Label(chart,"F2   •   Вернуться в меню после завершения вызова",0,-230,1200,50,21,Luna.Muted);
         }
         void BuildMap()
         {
             testMap=gameObject.scene.name=="TestMap";
             chart=Rect(root,"Карта",0,0,1440,900);
-            if(testMap) BuildTestChart();
+            if(testMap)
+            {
+                Box(chart,Face.Frame,0,-36,1350,540);
+                BuildTestChart();
+            }
             else
             {
                 var image=chart.gameObject.AddComponent<RawImage>();
                 image.texture=map;
                 image.raycastTarget=false;
             }
-            header=Box(root,"102831",0,0,1440,82).rectTransform;
+            header=Box(root,Face.Caption,0,0,1440,82).rectTransform;
             header.anchorMin=header.anchorMax=new Vector2(.5f,1);
             Label(header,testMap?"Тест связи":"Карта местности", -528,0,322,56,28,"FFFFFF",true,TextAnchor.MiddleLeft);
+            Button(header,"В меню   ·   F2",-200,0,204,48,ReturnToMenu);
             if(!testMap)
             {
                 Button(header,"−",72,0,52,48,()=>Scale(zoom/1.3f,Vector2.zero));
-                zoomLabel=Label(header,"100 %",163,0,126,56,21);
+                zoomLabel=Label(header,"100 %",163,0,126,56,21,Luna.Paper,true);
                 Button(header,"+",254,0,52,48,()=>Scale(zoom*1.3f,Vector2.zero));
                 Button(header,"Сброс",375,0,145,48,ResetMap);
             }
             Button(header,"Во весь экран",573,0,218,48,()=>Full(true));
             status=Label(root,"",0,-317,1360,50,24,"FFCB82",true);
-            message=Label(root,"",0,-375,900,60,24,"FFFFFF",true);
-            ring=Box(root,"112932",0,0,538,274).rectTransform;
-            Label(ring,"ВХОДЯЩИЙ ВЫЗОВ",0,82,480,38,19,"88DAC5",true);
-            Label(ring,"Потерявшийся",0,24,490,65,39,"FFFFFF",true);
-            Button(ring,"Принять",-122,-70,226,66,phone.Accept,"138260",22);
-            Button(ring,"Отклонить",122,-70,226,66,()=>phone.End("Вызов отклонён"),"AA3747",22);
-            conversation=Box(root,"102831",0,-385,504,78).rectTransform;
-            duration=Label(conversation,"",-102,0,286,50,22,"81E4C0",true);
-            Button(conversation,"Завершить",139,0,192,52,()=>phone.End(),"AE3544");
+            message=Label(root,"",0,-375,900,60,24,Luna.Paper,true);
+            foreach(var text in new[]{status,message})
+            {
+                var outline=text.gameObject.AddComponent<Outline>();
+                outline.effectDistance=new Vector2(2,-2);
+                outline.effectColor=new Color(0,0,.1f,.95f);
+            }
+            ring=Box(root,Face.Frame,0,0,538,274).rectTransform;
+            Box(ring,Face.Caption,0,106,538,62);
+            Label(ring,"ВХОДЯЩИЙ ВЫЗОВ",0,106,480,38,19,Luna.Paper,true);
+            Label(ring,"Потерявшийся",0,24,490,65,39,Luna.Ink,true);
+            Button(ring,"Принять",-122,-70,226,66,phone.Accept,Face.Go,22);
+            Button(ring,"Отклонить",122,-70,226,66,()=>phone.End("Вызов отклонён"),Face.Stop,22);
+            conversation=Box(root,Face.Caption,0,-385,504,78).rectTransform;
+            duration=Label(conversation,"",-102,0,286,50,22,Luna.Paper,true);
+            Button(conversation,"Завершить",139,0,192,52,()=>phone.End(),Face.Stop);
             ShowCall();
         }
         void ShowCall()
@@ -86,6 +98,19 @@ namespace Forest.Phone
             if(value) { message.text="Esc — вернуть панель"; hideAt=Time.unscaledTime+3; }
         }
         void ResetMap() { Scale(1,Vector2.zero); chart.anchoredPosition=Vector2.zero; }
+        void ReturnToMenu()
+        {
+            if(phone.State!=CallState.Idle)
+            {
+                message.text="Сначала завершите вызов";
+                hideAt=Time.unscaledTime+3;
+                return;
+            }
+            if(loading) return;
+            loading=true;
+            CloseAudio();
+            SceneManager.LoadSceneAsync("Menu");
+        }
         void Scale(float next, Vector2 center)
         {
             next=Mathf.Clamp(next,1,10);
@@ -108,10 +133,9 @@ namespace Forest.Phone
                 if(key.fKey.wasPressedThisFrame) Full(!full);
                 if(!testMap && key.homeKey.wasPressedThisFrame) ResetMap();
                 if(key.f8Key.wasPressedThisFrame) phone.ReturnPhone();
-                if(key.f2Key.wasPressedThisFrame && phone.State==CallState.Idle)
+                if(key.f2Key.wasPressedThisFrame)
                 {
-                    CloseAudio();
-                    SceneManager.LoadScene("Menu");
+                    ReturnToMenu();
                     return;
                 }
             }

@@ -6,6 +6,7 @@ Shader "Forest/Lake"
         _Ripple("Ripples", Range(0,0.15))=0.028
         [HideInInspector]_LakeCube("Shore",Cube)="black"{}
         [HideInInspector]_Captured("Captured",Float)=0
+        [HideInInspector]_Daylight("Environment light",Float)=1
     }
     SubShader
     {
@@ -13,7 +14,8 @@ Shader "Forest/Lake"
         Pass
         {
             Tags { "LightMode"="UniversalForward" }
-            Blend SrcAlpha OneMinusSrcAlpha
+            // Keep the opaque terrain's coverage in the editor's RGBA preview.
+            Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
             ZWrite Off
             Cull Off
             HLSLPROGRAM
@@ -28,6 +30,7 @@ Shader "Forest/Lake"
                 half4 _DepthColor;
                 half _Ripple;
                 half _Captured;
+                half _Daylight;
             CBUFFER_END
             struct Vertex { float4 pos:POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Data { float4 pos:SV_POSITION; float3 world:TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
@@ -58,8 +61,8 @@ Shader "Forest/Lake"
                     env=SAMPLE_TEXTURECUBE_LOD(_LakeCube,sampler_LakeCube,r,0).rgb;
                 Light sun=GetMainLight();
                 half spec=pow(saturate(dot(sun.direction,r)),180.0);
-                half3 body=_DepthColor.rgb*(.25h+max(0,sun.direction.y)*sun.color);
-                env*=half3(.60h,.79h,.9h);
+                half3 body=_DepthColor.rgb*(.25h*_Daylight+max(0,sun.direction.y)*sun.color);
+                env*=half3(.60h,.79h,.9h)*_Daylight;
                 return half4(lerp(body,env,.075h+.85h*f)+sun.color*spec*.85h,.91h+.08h*f);
             }
             ENDHLSL

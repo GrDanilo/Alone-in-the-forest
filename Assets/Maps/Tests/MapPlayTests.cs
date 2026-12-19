@@ -21,6 +21,86 @@ public sealed class MapPlayTests
     static object Call(object obj,string method,params object[] args)=>obj.GetType().GetMethod(method,Flags).Invoke(obj,args);
 
     [UnityTest,Timeout(120000)]
+    public IEnumerator DarkSkyAndGround()
+    {
+        yield return SceneManager.LoadSceneAsync("Menu");
+        yield return null;
+        var original=RenderSettings.skybox;
+        var ambient=RenderSettings.ambientMode;
+        float reflections=RenderSettings.reflectionIntensity;
+        Call(Find("Phone.OperatorConsole"),"OpenDesk",true);
+        var desk=Find("Maps.MapDesk");
+        var doc=Get(desk,"draft");
+        Call(doc,"Allocate",10f,0);
+        var weather=Game("Maps.Weather").GetProperty("Night",Flags).GetValue(null);
+        var sky=Activator.CreateInstance(Game("Maps.Picture"));
+        Set(sky,"width",16);Set(sky,"height",8);
+        Set(sky,"rgb",Enumerable.Repeat((byte)255,384).ToArray());
+        Set(weather,"panorama",sky);
+        Set(doc,"weather",weather);
+        Call(desk,"Edit",doc,true);
+        var world=Get(desk,"world");
+        var view=(Camera)Get(desk,"view");
+        var capture=Game("Maps.Pictures").GetMethod("Capture",Flags);
+        double Brightness(float pitch,bool chart=false)
+        {
+            view.transform.SetPositionAndRotation(new Vector3(250,14,250),Quaternion.Euler(pitch,0,0));
+            var picture=capture.Invoke(null,new[]{view,world,chart});
+            var rgb=(byte[])Get(picture,"rgb");
+            return rgb.Where((_,i)=>i%101==0).Average(b=>(double)b);
+        }
+        yield return null;
+        Assert.Less(Brightness(90),20,"night terrain");
+        Assert.Less(Brightness(-80),25,"night sky");
+        Set(weather,"intensity",0f);
+        for(int i=-1;i<=3;i++)
+        {
+            Set(weather,"sky",i);
+            Set(doc,"weather",weather);
+            Call(world,"UpdateLight");
+            yield return null;
+            Assert.Less(Brightness(-80),1,"sky "+i);
+            Assert.Less(Brightness(90),1,"terrain "+i);
+        }
+        Assert.Greater(Brightness(90,true),30,"readable operator chart");
+        Assert.Less(Brightness(90),1,"chart restored dark lighting");
+        var lamp=new GameObject("Local light").AddComponent<Light>();
+        lamp.transform.position=new Vector3(250,12,250);
+        lamp.type=LightType.Point;
+        lamp.intensity=10;
+        lamp.range=10;
+        yield return null;
+        Assert.Greater(Brightness(90),10,"local light still works");
+        UnityEngine.Object.Destroy(lamp.gameObject);
+        var lake=Call(desk,"SceneryAt",Enum.Parse(Game("Maps.Kind"),"Model"),new Vector3(250,10,250));
+        Set(lake,"offset",1f);
+        Call(desk,"Add",lake);
+        yield return null;
+        Assert.Less(Brightness(90),1,"dark water");
+        var target=view.targetTexture;
+        var previous=RenderTexture.active;
+        var pixel=new Texture2D(1,1,TextureFormat.RGBA32,false);
+        try
+        {
+            view.cullingMask&=~(1<<29);
+            view.Render();
+            RenderTexture.active=target;
+            pixel.ReadPixels(new Rect(target.width/2,target.height/2,1,1),0,0);
+            Assert.Greater(pixel.GetPixel(0,0).a,.99f,"editor background leaking through the water");
+        }
+        finally
+        {
+            RenderTexture.active=previous;
+            UnityEngine.Object.Destroy(pixel);
+        }
+        Call(desk,"Leave");
+        yield return null;
+        Assert.AreSame(original,RenderSettings.skybox);
+        Assert.AreEqual(ambient,RenderSettings.ambientMode);
+        Assert.AreEqual(reflections,RenderSettings.reflectionIntensity);
+    }
+
+    [UnityTest,Timeout(120000)]
     public IEnumerator SceneryAndWater()
     {
         yield return SceneManager.LoadSceneAsync("Menu");

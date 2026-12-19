@@ -45,13 +45,10 @@ namespace Forest.Maps
         {
             if(d==map)
             {
-                bool stale=d.stale;
                 history.Add(()=>{
                     (old,d.weather)=(d.weather,old);
-                    (d.stale,stale)=(stale,d.stale);
                     world.UpdateLight();
                 },old.panorama==d.weather.panorama?4096:Math.Max(old.panorama?.rgb.Length??0,d.weather.panorama?.rgb.Length??0));
-                if(d.automaticChart)d.stale=true;
                 Change();
                 world.UpdateLight();
             }
@@ -106,12 +103,15 @@ namespace Forest.Maps
             Adjust("Синий",604,original.color.b,0,1,n=>map.weather.color.b=n);
             var sample=Box(1146,660,266,26,Face.Field);
             sample.color=map.weather.color;
-            Button("Вернуть дневной свет",1146,700,266,40,()=>{
-                var sky=map.weather;
-                map.weather=Weather.Day;map.weather.sky=sky.sky;map.weather.panorama=sky.panorama;
-                ChangeWeather(map,sky,true);
-            },Normal,16);
-            Hint("Параметры применяются к общему направленному свету. Для оценки неба поверните камеру вверх.");
+            void Preset(Weather value)
+            {
+                value.panorama=original.panorama;
+                map.weather=value;
+                ChangeWeather(map,original,true);
+            }
+            Button("День",1146,700,129,40,()=>Preset(Weather.Day),Normal,16);
+            Button("Ночь",1283,700,129,40,()=>Preset(Weather.Night),Normal,16);
+            Hint("Яркость меняет и свет, и небо. При нуле местность освещают только местные источники света.");
         }
 
         string AssetName(bool model,int id)

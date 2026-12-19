@@ -22,7 +22,12 @@ namespace Forest.Maps
         SceneryCatalog scenery;
         LakeReflection lake;
         Light sun;
-        Material original,panorama;
+        Material original,water;
+        readonly Dictionary<Material,Material> skyInstances=new();
+        AmbientMode originalMode;
+        Color originalAmbient;
+        float originalIntensity,originalReflection;
+        Light originalSun;
         Picture loaded;
         Texture2D texture;
         public Marker[] starts;
@@ -31,33 +36,61 @@ namespace Forest.Maps
         {
             sun=source;
             original=RenderSettings.skybox;
+            originalSun=RenderSettings.sun;
+            originalMode=RenderSettings.ambientMode;
+            originalAmbient=RenderSettings.ambientSkyColor;
+            originalIntensity=RenderSettings.ambientIntensity;
+            originalReflection=RenderSettings.reflectionIntensity;
+            RenderSettings.sun=sun;
             UpdateLight();
+        }
+        // The scene's baked daytime sky probe otherwise still lights TerrainLit at midnight.
+        // Keep the operator's orthographic survey readable even with a fully dark sky.
+        internal float ApplyLight(Weather e)
+        {
+            sun.transform.rotation=Quaternion.Euler(e.pitch,e.yaw,0);
+            sun.intensity=e.intensity;
+            sun.color=e.color;
+            float daylight=Mathf.Clamp01(e.intensity/Weather.Day.intensity*e.color.maxColorComponent);
+            RenderSettings.ambientMode=AmbientMode.Flat;
+            RenderSettings.ambientLight=Color.Lerp(Color.black,new Color(.42f,.46f,.54f),Mathf.Sqrt(daylight));
+            RenderSettings.ambientIntensity=daylight;
+            RenderSettings.reflectionIntensity=daylight;
+            water.SetFloat("_Daylight",daylight);
+            return daylight;
         }
         public void UpdateLight()
         {
             if(!sun)return;
             var e=map.weather;
-            sun.transform.rotation=Quaternion.Euler(e.pitch,e.yaw,0);
-            sun.intensity=e.intensity;
-            sun.color=e.color;
+            float brightness=Mathf.Pow(ApplyLight(e),1.4f);
+            // Both the built-in sky and the catalogue are shared across scenes.
+            var template=e.sky<0?scenery.panorama:e.sky==0?original:scenery.skies[e.sky-1];
+            if(!skyInstances.TryGetValue(template,out var sky))
+                skyInstances[template]=sky=Own(new Material(template));
+            string exposure=sky.HasProperty("_Exposure")?"_Exposure":"_Intensity";
+            sky.SetFloat(exposure,template.GetFloat(exposure)*brightness);
             if(loaded!=e.panorama)
             {
                 if(texture) Release(texture);
                 loaded=e.panorama;
-                if(loaded!=null)
-                {
-                    if(!panorama)panorama=Own(new Material(scenery.panorama));
-                    texture=loaded.Texture();
-                    texture.wrapModeU=TextureWrapMode.Repeat;
-                    panorama.SetTexture("_MainTex",texture);
-                }
+                texture=loaded?.Texture();
+                if(texture)texture.wrapModeU=TextureWrapMode.Repeat;
             }
-            RenderSettings.skybox=e.sky<0?panorama:e.sky==0?original:scenery.skies[e.sky-1];
+            if(e.sky<0)sky.SetTexture("_MainTex",texture);
+            RenderSettings.skybox=sky;
+            foreach(var wall in materials)wall.color=Color.Lerp(Color.black,Color.white,Mathf.Sqrt(brightness));
             RefreshLake();
         }
         public void ResetSky()
         {
-            if(sun)RenderSettings.skybox=original;
+            if(!sun || RenderSettings.sun!=sun)return;
+            RenderSettings.skybox=original;
+            RenderSettings.sun=originalSun;
+            RenderSettings.ambientSkyColor=originalAmbient;
+            RenderSettings.ambientMode=originalMode;
+            RenderSettings.ambientIntensity=originalIntensity;
+            RenderSettings.reflectionIntensity=originalReflection;
         }
         public void RefreshLake()
         {
@@ -108,7 +141,7 @@ namespace Forest.Maps
                 Release(mesh);
                 var renderer=plane.GetComponent<Renderer>();
                 renderer.shadowCastingMode=ShadowCastingMode.Off;
-                renderer.sharedMaterial=scenery.water;
+                renderer.sharedMaterial=water;
                 var floor=plane.AddComponent<BoxCollider>();
                 floor.size=new Vector3(10,.2f,10);
                 floor.center=Vector3.down*.6f;

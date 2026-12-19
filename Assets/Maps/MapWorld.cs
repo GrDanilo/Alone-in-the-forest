@@ -42,6 +42,7 @@ namespace Forest.Maps
             map=document;
             scenery=SceneryCatalog.Load();
             if(!scenery)throw new System.IO.InvalidDataException("Каталог окружения недоступен.");
+            water=Own(new Material(scenery.water));
             catalog=resources;
             data=Own(new TerrainData());
             data.heightmapResolution=MapData.H;

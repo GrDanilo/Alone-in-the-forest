@@ -15,6 +15,7 @@ namespace Forest.Maps
         public float pitch,yaw,intensity;
         public Color color;
         public static Weather Day=>new(){pitch=48,yaw=328,intensity=1.35f,color=Color.white};
+        public static Weather Night=>new(){sky=1,pitch=40,yaw=150,intensity=.02f,color=new Color(.65f,.76f,1)};
     }
 
     public sealed class Recording
@@ -55,7 +56,7 @@ namespace Forest.Maps
         public const int Vertices=80000,Indices=360000,MaxAudio=16*1024*1024;
         public const int MaxItems=24,MaxBytes=32*1024*1024;
         public static readonly string[] Props={"Вода","Домик","Пикап","Шалаш","Камень","Кострище"};
-        public static readonly string[] Sounds={"Лес и птицы","Звук из SampleScene"};
+        public static readonly string[] Sounds={"Лес и сверчки","Гудок"};
         public static readonly string[] Skies={"Дневное небо","Ночной лес","Панорама","Голубой горизонт"};
         static void Test(bool ok,string field)
         {

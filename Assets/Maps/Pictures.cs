@@ -39,6 +39,7 @@ namespace Forest.Maps
             {
                 if(chart)
                 {
+                    world.ApplyLight(Weather.Day);
                     camera.cullingMask&=~(1<<MapWorld.Walls);
                     camera.orthographic=true;
                     var m=world.map;
@@ -67,6 +68,7 @@ namespace Forest.Maps
             }
             finally
             {
+                if(chart)world.ApplyLight(world.map.weather);
                 world.terrain.treeDistance=trees;
                 world.terrain.detailObjectDistance=grass;
                 world.terrain.drawTreesAndFoliage=vegetation;

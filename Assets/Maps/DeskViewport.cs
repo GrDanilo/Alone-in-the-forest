@@ -36,9 +36,7 @@ namespace Forest.Maps
             var sun=world.Child("Солнце").AddComponent<Light>();
             sun.type=LightType.Directional;
             sun.shadows=LightShadows.Soft;
-            sun.intensity=1.35f;
             world.Lighting(sun);
-            sun.transform.rotation=Quaternion.Euler(48,-32,0);
             history=new History();
             brush=new MapBrush(world){level=Math.Min(map.ceiling,10)};
             view=Pictures.View(world.transform);

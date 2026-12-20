@@ -461,9 +461,11 @@ public sealed class MapPlayTests
         string DisplayTime()=>Get(phone,"clock").GetType().GetProperty("text").GetValue(Get(phone,"clock")).ToString();
         Assert.AreEqual("23:59",DisplayTime());
         double start=(double)Get(phone,"clockStarted");
-        Call(phone,"UpdateClock",start+59.99);
+        // Use an exact origin here: (start + 60) - start can round below 60.
+        Set(phone,"clockStarted",0d);
+        Call(phone,"UpdateClock",59.99d);
         Assert.AreEqual("23:59",DisplayTime());
-        Call(phone,"UpdateClock",start+60);
+        Call(phone,"UpdateClock",60d);
         Assert.AreEqual("00:00",DisplayTime());
         Set(phone,"clockStarted",start-86400-120);
         Call(phone,"ReturnPhone");

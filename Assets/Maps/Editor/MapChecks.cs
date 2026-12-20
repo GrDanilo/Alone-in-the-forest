@@ -149,6 +149,7 @@ public static class MapChecks
         d.audio.Add(Media.Wave(path));
         Check(d.audio[0].mono.Length==16000,"WAV decoded");
         d.weather=new Weather{sky=-1,panorama=new Picture{width=8,height=4,rgb=new byte[96]},pitch=22,yaw=115,intensity=2.1f,color=Color.cyan};
+        d.objects.Add(new Marker{kind=Kind.Model,asset=6,x=14,z=9,size=Vector3.one,scale=1.5f,yaw=90});
         d.objects.Add(new Marker{kind=Kind.Speaker,asset=-1,x=5,z=8,size=Vector3.one,volume=.42f,range=77});
         d.objects.Add(new Marker{kind=Kind.Model,asset=-1,x=8,z=12,size=Vector3.one,scale=2,intangible=true,pitch=17,roll=5});
         d.automaticChart=true;
@@ -156,6 +157,8 @@ public static class MapChecks
         MapFile.Save(path,d);
         var copy=MapFile.Load(path);
         Check(copy.phoneMinute==0,"midnight with embedded media");
+        var pole=copy.objects[^3];
+        Check(pole.asset==6 && pole.scale==1.5f && pole.yaw==90 && assets.props[pole.asset-1].name=="PowerPole","power pole roundtrip");
         Check(copy.automaticChart && copy.weather.sky==-1 && copy.weather.color==Color.cyan && copy.weather.panorama.rgb.Length==96 &&
               copy.models[0].indices.SequenceEqual(g.indices) && copy.audio[0].mono.SequenceEqual(d.audio[0].mono) &&
               copy.objects[^1].intangible && copy.objects[^1].pitch==17 && copy.objects[^2].range==77,"scenery roundtrip");

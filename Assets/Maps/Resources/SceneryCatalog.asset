@@ -25,6 +25,7 @@ MonoBehaviour:
   - {fileID: 8616108156618446445, guid: da9929cd361dad7419ad2da71453fd53, type: 3}
   - {fileID: 7338523785771837352, guid: 51b2f1d2ce38ec44e96f0b693a04de20, type: 3}
   - {fileID: 5477781313992819820, guid: 58b3d0d898b2cc147a25bd0493c8c6b9, type: 3}
+  - {fileID: 7043479057008145163, guid: 5ca6dd83b5d85fc44bddcf9842eb7524, type: 3}
   sounds:
   - {fileID: 8300000, guid: a2c10018cc51edb48b4785816c977706, type: 3}
   - {fileID: 8300000, guid: 431d55cdb460b2e4c926528d13d1d408, type: 3}

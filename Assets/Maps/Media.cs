@@ -55,7 +55,7 @@ namespace Forest.Maps
     {
         public const int Vertices=80000,Indices=360000,MaxAudio=16*1024*1024;
         public const int MaxItems=24,MaxBytes=32*1024*1024;
-        public static readonly string[] Props={"Вода","Домик","Пикап","Шалаш","Камень","Кострище"};
+        public static readonly string[] Props={"Вода","Домик","Пикап","Шалаш","Камень","Кострище","Столб ЛЭП"};
         public static readonly string[] Sounds={"Лес и сверчки","Гудок"};
         public static readonly string[] Skies={"Дневное небо","Ночной лес","Панорама","Голубой горизонт"};
         static void Test(bool ok,string field)

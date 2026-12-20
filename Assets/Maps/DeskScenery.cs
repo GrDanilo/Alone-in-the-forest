@@ -172,11 +172,13 @@ namespace Forest.Maps
             Button("‹",1146,154,40,42,()=>Select(index-1));
             Button("›",1372,154,40,42,()=>Select(index+1));
             TextAt($"{index+1} / {count}",1190,154,178,42,17,Accent,true,true);
-            int first=index/6*6;
-            for(int i=first;i<Math.Min(count,first+6);i++)
+            int rows=model?7:6;
+            int step=model?38:44;
+            int first=index/rows*rows;
+            for(int i=first;i<Math.Min(count,first+rows);i++)
             {
                 int k=i;
-                Button(AssetName(model,i<built?i:built-1-i),1146,206+(i-first)*44,266,39,()=>Select(k),i==index?Active:Normal,16);
+                Button(AssetName(model,i<built?i:built-1-i),1146,206+(i-first)*step,266,step-5,()=>Select(k),i==index?Active:Normal,16);
             }
             Button(model?"Загрузить OBJ":"Загрузить WAV",1146,482,266,44,()=>ImportAsset(model,false));
             Button("Из коллекции",1146,534,266,44,()=>ImportAsset(model,true));

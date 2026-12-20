@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using Object=UnityEngine.Object;
@@ -260,17 +262,39 @@ namespace Forest.Maps
         [DllImport("comdlg32.dll")] static extern int CommDlgExtendedError();
         [DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
 
+        // The VR training must keep rendering while the operator browses folders.
+        public static Task<string> ChooseTrack()
+        {
+            var owner=GetActiveWindow();
+            var result=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var thread=new Thread(()=>{
+                try
+                {
+                    result.SetResult(Show(owner,true,"Маршрут VR-игрока (*.csv)\0*.csv\0\0",null,"csv","Сохранить маршрут VR-игрока"));
+                }
+                catch(Exception e) { result.TrySetException(e); }
+            }){IsBackground=true,Name="Save player track"};
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            return result.Task;
+        }
+
         public static string Choose(bool save=false,bool picture=false,string filter=null,string folder=null)
         {
-            var d=new Dialog{size=Marshal.SizeOf<Dialog>(),owner=GetActiveWindow(),index=1,
+            return Show(GetActiveWindow(),save,filter??(picture?"Изображения\0*.png;*.jpg;*.jpeg\0\0":"Карты леса\0*.aitf\0\0"),folder,"aitf");
+        }
+        static string Show(IntPtr owner,bool save,string filter,string folder,string suffix,string title=null)
+        {
+            var d=new Dialog{size=Marshal.SizeOf<Dialog>(),owner=owner,index=1,
                 flags=0x80000|0x800|8|(save?2:0x1000),maxFile=32768};
             try
             {
                 d.file=Marshal.AllocHGlobal(d.maxFile*2);
+                if(title!=null)d.title=Marshal.StringToHGlobalUni(title);
                 if(folder!=null)d.directory=Marshal.StringToHGlobalUni(folder);
                 Marshal.WriteInt16(d.file,0);
-                d.filter=Marshal.StringToHGlobalUni(filter??(picture?"Изображения\0*.png;*.jpg;*.jpeg\0\0":"Карты леса\0*.aitf\0\0"));
-                if(save) d.suffix=Marshal.StringToHGlobalUni("aitf");
+                d.filter=Marshal.StringToHGlobalUni(filter);
+                if(save) d.suffix=Marshal.StringToHGlobalUni(suffix);
                 if(save?GetSaveFileNameW(ref d):GetOpenFileNameW(ref d)) return Marshal.PtrToStringUni(d.file);
                 if(CommDlgExtendedError()!=0) throw new IOException("Не удалось открыть диалог Windows.");
                 return null;
@@ -278,6 +302,7 @@ namespace Forest.Maps
             finally
             {
                 Marshal.FreeHGlobal(d.file);
+                Marshal.FreeHGlobal(d.title);
                 Marshal.FreeHGlobal(d.directory);
                 Marshal.FreeHGlobal(d.filter);
                 Marshal.FreeHGlobal(d.suffix);

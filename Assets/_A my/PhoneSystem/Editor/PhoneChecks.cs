@@ -86,6 +86,9 @@ public static class PhoneChecks
         CheckForestGrips();
         var grab=phone.handset.GetComponent<PhoneGrab>();
         Check(grab && grab.leftGrip && grab.rightGrip && grab.leftGrip!=grab.rightGrip,"two grips");
+        Check(grab.movementType==UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable.MovementType.Instantaneous &&
+            grab.GetComponent<Rigidbody>().interpolation==RigidbodyInterpolation.None && !grab.smoothPosition &&
+            !grab.smoothRotation && grab.attachEaseInTime==0,"handset follows the hand before rendering");
         Check(phone.map.width==3000 && phone.map.height==3000,"map resolution");
         var spot=phone.handset.flashlight;
         Check(spot && !spot.enabled && spot.type==LightType.Spot &&

@@ -9,6 +9,10 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using System.IO;
 
 public sealed class MapPlayTests
 {
@@ -102,6 +106,90 @@ public sealed class MapPlayTests
         Assert.AreEqual(fog,RenderSettings.fog);
         Assert.Less(Quaternion.Angle(rotation,sun.transform.rotation),.1f);
         Call(console,"TogglePanel");
+    }
+
+    [UnityTest,Timeout(120000)]
+    public IEnumerator TrackRoute()
+    {
+        yield return SceneManager.LoadSceneAsync("TestMap");
+        yield return null;
+        var console=Find("Phone.OperatorConsole");
+        var head=Camera.main.transform;
+        var path=Path.Combine(Application.temporaryCachePath,"Маршрут "+Guid.NewGuid()+".csv");
+        string Coordinates(Vector3 p)=>FormattableString.Invariant($"{p.x:F2},{p.y:F2},{p.z:F2}");
+        try
+        {
+            Call(console,"StartTrack",new object[]{null});
+            Assert.IsFalse(File.Exists(path));
+            Call(console,"StartTrack",path);
+            var track=(Component)Get(console,"track");
+            Assert.AreSame(head,track.transform);
+            string start=Coordinates(head.position);
+            Call(console,"SwitchView",Enum.Parse(Get(console,"mode").GetType(),"Flight"));
+            ((Camera)Get(console,"observer")).transform.position+=Vector3.up*100;
+            GameObject.FindWithTag("Player").transform.position+=Vector3.forward*3;
+            string moved=Coordinates(head.position);
+            Assert.AreNotEqual(start,moved);
+            Set(track,"started",Time.realtimeSinceStartupAsDouble-10);
+            Call(track,"LateUpdate");
+            Set(track,"started",Time.realtimeSinceStartupAsDouble-12);
+            Call(console,"ToggleRecording");
+            var lines=File.ReadAllLines(path);
+            Assert.AreEqual(4,lines.Length);
+            Assert.AreEqual("Секунда,координата x,координата y,координата z",lines[0]);
+            Assert.AreEqual("0.00,"+start,lines[1]);
+            StringAssert.EndsWith(","+moved,lines[2]);
+            StringAssert.EndsWith(","+moved,lines[3]);
+            Assert.IsFalse(((Component)Get(console,"recordBadge")).gameObject.activeSelf);
+            Call(console,"StartTrack",path);
+            Call(console,"ResetCheats");
+            using(File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}
+            Call(console,"StartTrack",path);
+            yield return null;
+            yield return SceneManager.LoadSceneAsync("Menu");
+            using(File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}
+        }
+        finally
+        {
+            if((UnityEngine.Object)console && (UnityEngine.Object)Get(console,"track"))
+                Call(Get(console,"track"),"StopRecording");
+            File.Delete(path);
+        }
+    }
+
+    [UnityTest,Timeout(120000)]
+    public IEnumerator HandsetFollowsBothHands()
+    {
+        yield return SceneManager.LoadSceneAsync("TestMap");
+        yield return null;
+        var grab=(XRGrabInteractable)Find("Phone.PhoneGrab");
+        Assert.AreEqual(XRBaseInteractable.MovementType.Instantaneous,grab.movementType);
+        var body=grab.GetComponent<Rigidbody>();
+        Assert.AreEqual(RigidbodyInterpolation.None,body.interpolation);
+        var rig=GameObject.FindWithTag("Player").transform;
+        foreach(string side in new[]{"Left Controller","Right Controller"})
+        {
+            var hand=Camera.main.transform.parent.Find(side).GetComponentInChildren<NearFarInteractor>();
+            var manager=grab.interactionManager;
+            manager.SelectEnter((IXRSelectInteractor)hand,grab);
+            Assert.IsTrue(grab.isSelected,side);
+            grab.ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase.Dynamic);
+            for(int i=0;i<5;i++)
+            {
+                rig.position+=new Vector3(.01f,0,.04f);
+                rig.Rotate(0,3,0);
+                grab.ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase.OnBeforeRender);
+                var grip=grab.GetAttachTransform(hand);
+                var target=hand.GetAttachTransform(grab);
+                Assert.Less(Vector3.Distance(grip.position,target.position),.001f,side);
+                Assert.Less(Quaternion.Angle(grip.rotation,target.rotation),.1f,side);
+            }
+            manager.SelectExit((IXRSelectInteractor)hand,grab);
+            Assert.IsFalse(grab.isSelected);
+            Assert.IsTrue(!body.isKinematic && body.useGravity);
+            yield return null;
+        }
+        yield return SceneManager.LoadSceneAsync("Menu");
     }
 
     [UnityTest,Timeout(120000)]

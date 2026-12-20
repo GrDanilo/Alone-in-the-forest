@@ -1,58 +1,82 @@
-using System.Collections;
-using System.Collections.Generic;
+using System;
 using UnityEngine;
 using System.IO;
 using System.Globalization;
 
 public class PlayerTrack : MonoBehaviour
 {
-    [Tooltip("Full path to the CSV file (e.g. C:/Data/positions.csv)")]
-    public string filePath = "positions.csv";
-    
-    private StreamWriter _writer;
-    private float _timer;
+    const double Interval = 10;
+    StreamWriter writer;
+    double started, nextSample, lastSample;
+    public bool Recording => writer != null;
+    public double Elapsed => Recording ? Time.realtimeSinceStartupAsDouble - started : 0;
+    public event Action<string> Stopped;
 
-    void Start()
+    public void StartRecording(string path)
     {
-        // Create directory if it doesn't exist
-        var directory = Path.GetDirectoryName(filePath);
-        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+        if (Recording || string.IsNullOrWhiteSpace(path)) return;
+        if (!string.Equals(Path.GetExtension(path), ".csv", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Выберите файл с расширением .csv.");
+        writer = new StreamWriter(path, false, System.Text.Encoding.UTF8);
+        try
         {
-            Directory.CreateDirectory(directory);
+            writer.WriteLine("Секунда,координата x,координата y,координата z");
+            started = Time.realtimeSinceStartupAsDouble;
+            nextSample = Interval;
+            LogPosition(0);
         }
-
-        // Initialize CSV file with headers
-        _writer = new StreamWriter(filePath, false);
-        _writer.WriteLine("Секунда,координата x,координата y,координата z");
-        _writer.Flush();
-
-        // Start repeating log every 10 seconds
-        InvokeRepeating(nameof(LogPosition), 10f, 10f);
+        catch
+        {
+            var failed = writer;
+            writer = null;
+            failed.Dispose();
+            throw;
+        }
     }
 
-    void LogPosition()
+    void LateUpdate()
     {
-        float currentTime = Time.time;
+        if (!Recording) return;
+        double elapsed = Elapsed;
+        if (elapsed < nextSample) return;
+        try
+        {
+            LogPosition(elapsed);
+            nextSample = (Math.Floor(elapsed / Interval) + 1) * Interval;
+        }
+        catch (IOException e) { Close(e.Message); }
+    }
+
+    void LogPosition(double seconds)
+    {
         Vector3 position = transform.position;
-        
-        // Format numbers with invariant culture to ensure proper decimal formatting
-        string line = string.Format(CultureInfo.InvariantCulture,
-            "{0:F2},{1:F2},{2:F2},{3:F2}",
-            currentTime,
-            position.x,
-            position.y,
-            position.z);
-
-        _writer.WriteLine(line);
-        _writer.Flush();
+        writer.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0:F2},{1:F2},{2:F2},{3:F2}",
+            seconds, position.x, position.y, position.z));
+        writer.Flush();
+        lastSample = seconds;
     }
 
-    void OnDestroy()
+    public void StopRecording()
     {
-        if (_writer != null)
+        if (!Recording) return;
+        string error = null;
+        try
         {
-            _writer.Close();
-            _writer = null;
+            double elapsed = Elapsed;
+            if (elapsed - lastSample >= .01) LogPosition(elapsed);
         }
+        catch (IOException e) { error = e.Message; }
+        Close(error);
     }
+
+    void Close(string error)
+    {
+        var current = writer;
+        writer = null;
+        try { current.Dispose(); }
+        catch (IOException e) { error = e.Message; }
+        Stopped?.Invoke(error);
+    }
+
+    void OnDisable() => StopRecording();
 }

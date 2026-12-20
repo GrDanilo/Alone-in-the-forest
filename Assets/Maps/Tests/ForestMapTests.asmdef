@@ -1,6 +1,6 @@
 {
     "name": "ForestMapTests",
-    "references": ["Unity.InputSystem"],
+    "references": ["Unity.InputSystem", "Unity.XR.Interaction.Toolkit"],
     "optionalUnityReferences": ["TestAssemblies"],
     "autoReferenced": false
 }

@@ -19,6 +19,11 @@ namespace Forest.Phone
         Texture2D markerIcon;
         Text viewTitle,viewHelp,speedLabel,phoneAction;
         Text mapView,flightView,headView,markerAction,sunAction;
+        PlayerTrack track;
+        Text recordButton,recordTime;
+        RectTransform recordBadge;
+        bool choosingTrack;
+        int displayedSeconds;
         Terrain terrain;
         Maps.MapWorld world;
         Light sun;
@@ -55,39 +60,46 @@ namespace Forest.Phone
             feed.raycastTarget=false;
             screen.gameObject.SetActive(false);
 
-            cheats=Box(root,Face.Frame,-217,-424,398,644).rectTransform;
+            recordBadge=Box(root,Face.Stop,119,38,202,42).rectTransform;
+            recordBadge.anchorMin=recordBadge.anchorMax=Vector2.zero;
+            recordTime=Label(recordBadge,"",0,0,196,40,17,Luna.Paper,true);
+            recordBadge.gameObject.SetActive(false);
+            cheats=Box(root,Face.Frame,-217,-478,398,752).rectTransform;
             cheats.name="Чит-меню";
             cheats.anchorMin=cheats.anchorMax=Vector2.one;
-            Box(cheats,Face.Caption,0,293,398,58);
-            Luna.Symbol(cheats,Emblem.Computer,-161,294,37);
-            ShadowText(Label(cheats,"Чит-меню",-8,294,248,44,23,Luna.Paper,true,TextAnchor.MiddleLeft));
-            Button(cheats,"×",166,294,38,38,TogglePanel,Face.Stop,27);
+            Box(cheats,Face.Caption,0,347,398,58);
+            Luna.Symbol(cheats,Emblem.Computer,-161,348,37);
+            ShadowText(Label(cheats,"Чит-меню",-8,348,248,44,23,Luna.Paper,true,TextAnchor.MiddleLeft));
+            Button(cheats,"×",166,348,38,38,TogglePanel,Face.Stop,27);
 
             void Heading(string text,float y)
             {
                 Label(cheats,text,0,y,350,28,16,Luna.Blue,true,TextAnchor.MiddleLeft);
             }
-            Heading("ВИД НА ПК",228);
-            mapView=Button(cheats,"Карта спасателя",0,183,350,44,()=>SwitchView(View.Map),Face.Button,18);
-            flightView=Button(cheats,"Свободный полёт",0,131,350,44,()=>SwitchView(mode==View.Flight?View.Map:View.Flight),Face.Button,18);
-            headView=Button(cheats,"Глазами потерявшегося",0,79,350,44,()=>SwitchView(mode==View.FirstPerson?View.Map:View.FirstPerson),Face.Button,18);
-            Heading("ПОМОЩЬ В ТРЕНИРОВКЕ",24);
+            Heading("ВИД НА ПК",282);
+            mapView=Button(cheats,"Карта спасателя",0,237,350,44,()=>SwitchView(View.Map),Face.Button,18);
+            flightView=Button(cheats,"Свободный полёт",0,185,350,44,()=>SwitchView(mode==View.Flight?View.Map:View.Flight),Face.Button,18);
+            headView=Button(cheats,"Глазами потерявшегося",0,133,350,44,()=>SwitchView(mode==View.FirstPerson?View.Map:View.FirstPerson),Face.Button,18);
+            Heading("ПОМОЩЬ В ТРЕНИРОВКЕ",78);
             void Row(string title,int y)
             {
                 Label(cheats,title,-56,y,238,44,17,Luna.Ink,true,TextAnchor.MiddleLeft);
             }
-            Row("Метка на карте",-17);
-            markerAction=Button(cheats,"",123,-17,104,40,()=>SetMarker(!mark),Face.Button,17);
-            Row("Яркое солнце в зените",-67);
-            sunAction=Button(cheats,"",123,-67,104,40,()=>SetSun(!bright),Face.Button,17);
-            phoneAction=Button(cheats,"Вернуть телефон",0,-122,350,44,ReturnHandset,Face.Button,18);
-            Heading("СКОРОСТЬ VR-ИГРОКА",-172);
-            Button(cheats,"−",-150,-215,50,44,()=>SetSpeed(speedIndex-1),Face.Button,24);
-            Box(cheats,Face.Field,-60,-215,112,44);
-            speedLabel=Label(cheats,"",-60,-215,110,44,21,Luna.Blue,true);
-            Button(cheats,"+",30,-215,50,44,()=>SetSpeed(speedIndex+1),Face.Button,24);
-            Button(cheats,"Сброс",120,-215,110,44,()=>SetSpeed(NormalSpeed),Face.Button,17);
-            Button(cheats,"Выключить все читы",0,-278,350,46,ResetCheats,Face.Button,18);
+            Row("Метка на карте",37);
+            markerAction=Button(cheats,"",123,37,104,40,()=>SetMarker(!mark),Face.Button,17);
+            Row("Яркое солнце в зените",-13);
+            sunAction=Button(cheats,"",123,-13,104,40,()=>SetSun(!bright),Face.Button,17);
+            phoneAction=Button(cheats,"Вернуть телефон",0,-68,350,44,ReturnHandset,Face.Button,18);
+            Heading("СКОРОСТЬ VR-ИГРОКА",-118);
+            Button(cheats,"−",-150,-161,50,44,()=>SetSpeed(speedIndex-1),Face.Button,24);
+            Box(cheats,Face.Field,-60,-161,112,44);
+            speedLabel=Label(cheats,"",-60,-161,110,44,21,Luna.Blue,true);
+            Button(cheats,"+",30,-161,50,44,()=>SetSpeed(speedIndex+1),Face.Button,24);
+            Button(cheats,"Сброс",120,-161,110,44,()=>SetSpeed(NormalSpeed),Face.Button,17);
+            Heading("МАРШРУТ VR-ИГРОКА",-215);
+            Label(cheats,"CSV  ·  10 с",115,-215,120,28,16,Luna.Muted,false,TextAnchor.MiddleRight);
+            recordButton=Button(cheats,"Начать запись",0,-259,350,44,ToggleRecording,Face.Button,18);
+            Button(cheats,"Выключить все читы",0,-332,350,46,ResetCheats,Face.Button,18);
             cheats.gameObject.SetActive(false);
             RefreshPanel();
         }
@@ -96,6 +108,10 @@ namespace Forest.Phone
             StopLooking();
             dragging=false;
             cheats.gameObject.SetActive(!cheats.gameObject.activeSelf);
+            bool open=cheats.gameObject.activeSelf;
+            status.rectTransform.sizeDelta=new Vector2(open?960:1360,50);
+            status.rectTransform.anchoredPosition=new Vector2(open?-202:0,-317);
+            message.rectTransform.anchoredPosition=new Vector2(open?-202:0,-375);
             RefreshPanel();
         }
         bool OverCheats()=>cheats && cheats.gameObject.activeSelf && Mouse.current!=null &&
@@ -180,12 +196,70 @@ namespace Forest.Phone
         }
         void ResetCheats()
         {
+            if(track)track.StopRecording();
             SwitchView(View.Map);
             SetMarker(false);
             SetSpeed(NormalSpeed);
             SetSun(false);
             if(phone.CanUndoReturn)phone.ToggleReturn();
             RefreshPanel();
+        }
+
+        async void ToggleRecording()
+        {
+            if(choosingTrack)return;
+            if(track && track.Recording)
+            {
+                track.StopRecording();
+                return;
+            }
+            StopLooking();
+            choosingTrack=true;
+            recordButton.text="Выбор файла…";
+            try
+            {
+                string path=await Maps.WindowsFiles.ChooseTrack();
+                if(this && isActiveAndEnabled && !loading && eyes && path!=null)StartTrack(path);
+            }
+            catch(System.Exception e)
+            {
+                if(this && isActiveAndEnabled)TrackStopped(e.Message);
+            }
+            finally
+            {
+                choosingTrack=false;
+                if(recordButton && !(track && track.Recording))recordButton.text="Начать запись";
+            }
+        }
+        void StartTrack(string path)
+        {
+            // Same world-space position as the rescue map marker, including room-scale motion.
+            if(!track)
+            {
+                if(!eyes.TryGetComponent(out track))track=eyes.gameObject.AddComponent<PlayerTrack>();
+                track.Stopped+=TrackStopped;
+            }
+            track.StartRecording(path);
+            if(!track.Recording)return;
+            recordButton.text="Остановить запись";
+            recordBadge.gameObject.SetActive(true);
+            displayedSeconds=-1;
+            UpdateTimer();
+        }
+        void UpdateTimer()
+        {
+            int seconds=(int)track.Elapsed;
+            if(displayedSeconds==seconds)return;
+            displayedSeconds=seconds;
+            recordTime.text=$"ЗАПИСЬ   {seconds/60:00}:{seconds%60:00}";
+        }
+        void TrackStopped(string error)
+        {
+            if(!recordButton || !recordBadge || !message)return;
+            recordButton.text="Начать запись";
+            recordBadge.gameObject.SetActive(false);
+            message.text=error==null?"Маршрут сохранён":"Ошибка записи маршрута. "+error;
+            hideAt=Time.unscaledTime+(error==null?3:8);
         }
 
         void SetMarker(bool enabled)
@@ -348,10 +422,11 @@ namespace Forest.Phone
         {
             if(cheats.gameObject.activeSelf)
             {
-                cheats.anchoredPosition=new Vector2(-217,full?-340:-424);
+                cheats.anchoredPosition=new Vector2(-217,full?-394:-478);
                 if(!phone.CanUndoReturn && phoneAction.text!="Вернуть телефон")RefreshPanel();
             }
             if(mode==View.Flight)Flight();
+            if(track && track.Recording)UpdateTimer();
             if(observer)FitFrame();
         }
         void LateUpdate()
@@ -363,6 +438,11 @@ namespace Forest.Phone
         }
         void ReleaseCheats()
         {
+            if(track)
+            {
+                track.Stopped-=TrackStopped;
+                track.StopRecording();
+            }
             StopLooking();
             StopCamera();
             if(markerIcon)Destroy(markerIcon);

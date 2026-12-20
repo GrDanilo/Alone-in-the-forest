@@ -37,6 +37,9 @@ namespace Forest.Phone
         string notice;
         int previousPower=-1,previousBars=-1,previousSecond=-1;
         bool docked;
+        Pose previousPlace;
+        internal bool CanUndoReturn { get; private set; }
+        internal bool InHand=>grab.isSelected;
         public void Setup(Transform cameraHead,Transform[] fingers,int startMinute=-1)
         {
             head=cameraHead;
@@ -46,7 +49,7 @@ namespace Forest.Phone
             grab=GetComponent<XRGrabInteractable>();
             battery=GetComponent<PhoneBattery>();
             signal=GetComponent<PhoneSignalReceiver>();
-            grab.selectEntered.AddListener(_=>docked=false);
+            grab.selectEntered.AddListener(_=>{docked=false; CanUndoReturn=false;});
             grab.selectExited.AddListener(_=>{
                 if(!grab.isSelected) { body.isKinematic=false; body.useGravity=true; body.WakeUp(); }
             });
@@ -73,6 +76,27 @@ namespace Forest.Phone
             body.useGravity=false;
             docked=true;
             Dock();
+        }
+        internal void ToggleReturn()
+        {
+            if(grab.isSelected)return;
+            if(CanUndoReturn)
+            {
+                CanUndoReturn=docked=false;
+                body.isKinematic=false;
+                body.useGravity=true;
+                body.position=previousPlace.position;
+                body.rotation=previousPlace.rotation;
+                transform.SetPositionAndRotation(previousPlace.position,previousPlace.rotation);
+                body.linearVelocity=Vector3.zero;
+                body.angularVelocity=Vector3.zero;
+                body.WakeUp();
+                return;
+            }
+            if(docked)return;
+            previousPlace=new Pose(body.position,body.rotation);
+            CanUndoReturn=true;
+            ReturnPhone();
         }
         void Dock()
         {

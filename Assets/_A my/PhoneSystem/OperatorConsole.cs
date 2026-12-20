@@ -94,6 +94,7 @@ namespace Forest.Phone
                 if(fingers.Length!=2) Debug.LogWarning("Количество кончиков пальцев: "+fingers.Length);
                 phone.Setup(head.transform,fingers,initialMinute);
                 BuildMap();
+                BuildCheats(head);
                 phone.Changed+=ShowCall;
                 Connect();
             }
@@ -113,6 +114,7 @@ namespace Forest.Phone
         }
         void OnDisable()
         {
+            ReleaseCheats();
             effects?.Dispose();
             if(phone) phone.Changed-=ShowCall;
             CloseAudio();
@@ -190,6 +192,7 @@ namespace Forest.Phone
             {
                 if(!b.box.gameObject.activeInHierarchy) continue;
                 bool over=RectTransformUtility.RectangleContainsScreenPoint(b.box.rectTransform,Mouse.current.position.ReadValue(),desktop);
+                if(over && OverCheats() && !b.box.transform.IsChildOf(cheats))over=false;
                 Luna.Hover(b.box,b.normal,over,Mouse.current.leftButton.isPressed);
                 if(over) effects.Point(b.box,Mouse.current.leftButton.wasPressedThisFrame,b.normal==Face.Go);
                 if(over && Mouse.current.leftButton.wasPressedThisFrame) { b.click(); break; }

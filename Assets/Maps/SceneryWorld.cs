@@ -61,8 +61,11 @@ namespace Forest.Maps
         }
         public void UpdateLight()
         {
+            SetEnvironment(map.weather);
+        }
+        internal void SetEnvironment(Weather e)
+        {
             if(!sun)return;
-            var e=map.weather;
             float brightness=Mathf.Pow(ApplyLight(e),1.4f);
             // Both the built-in sky and the catalogue are shared across scenes.
             var template=e.sky<0?scenery.panorama:e.sky==0?original:scenery.skies[e.sky-1];

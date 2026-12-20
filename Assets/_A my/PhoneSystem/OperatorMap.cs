@@ -48,16 +48,19 @@ namespace Forest.Phone
                 image.texture=map;
                 image.raycastTarget=false;
             }
-            header=Box(root,Face.Caption,0,0,1440,82).rectTransform;
-            header.anchorMin=header.anchorMax=new Vector2(.5f,1);
-            Label(header,testMap?"Тест связи":"Карта местности", -528,0,322,56,28,"FFFFFF",true,TextAnchor.MiddleLeft);
+            header=Box(root,Face.Caption,0,-41,0,82).rectTransform;
+            header.anchorMin=Vector2.up;
+            header.anchorMax=Vector2.one;
+            viewTitle=Label(header,testMap?"Тест связи":"Карта местности", -528,0,322,56,28,"FFFFFF",true,TextAnchor.MiddleLeft);
             Button(header,"В меню   ·   F2",-200,0,204,48,ReturnToMenu);
+            Button(header,"Читы  ·  F8",-26,0,122,48,TogglePanel,Face.Button,18);
             if(!testMap)
             {
-                Button(header,"−",72,0,52,48,()=>Scale(zoom/1.3f,Vector2.zero));
-                zoomLabel=Label(header,"100 %",163,0,126,56,21,Luna.Paper,true);
-                Button(header,"+",254,0,52,48,()=>Scale(zoom*1.3f,Vector2.zero));
-                Button(header,"Сброс",375,0,145,48,ResetMap);
+                mapTools=Rect(header,"Масштаб",0,0,900,60);
+                Button(mapTools,"−",72,0,52,48,()=>Scale(zoom/1.3f,Vector2.zero));
+                zoomLabel=Label(mapTools,"100 %",163,0,126,56,21,Luna.Paper,true);
+                Button(mapTools,"+",254,0,52,48,()=>Scale(zoom*1.3f,Vector2.zero));
+                Button(mapTools,"Сброс",375,0,145,48,ResetMap);
             }
             Button(header,"Во весь экран",573,0,218,48,()=>Full(true));
             status=Label(root,"",0,-317,1360,50,24,"FFCB82",true);
@@ -129,10 +132,14 @@ namespace Forest.Phone
             var key=Keyboard.current;
             if(key!=null)
             {
-                if(key.escapeKey.wasPressedThisFrame) Full(false);
+                if(key.f8Key.wasPressedThisFrame) TogglePanel();
+                if(key.escapeKey.wasPressedThisFrame)
+                {
+                    if(cheats.gameObject.activeSelf) TogglePanel();
+                    else Full(false);
+                }
                 if(key.fKey.wasPressedThisFrame) Full(!full);
-                if(!testMap && key.homeKey.wasPressedThisFrame) ResetMap();
-                if(key.f8Key.wasPressedThisFrame) phone.ReturnPhone();
+                if(!testMap && mode==View.Map && key.homeKey.wasPressedThisFrame) ResetMap();
                 if(key.f2Key.wasPressedThisFrame)
                 {
                     ReturnToMenu();
@@ -140,8 +147,8 @@ namespace Forest.Phone
                 }
             }
             Vector2 size=root.rect.size;
-            header.anchoredPosition=Vector2.down*41;
-            header.sizeDelta=new Vector2(size.x,82);
+            UpdateCheats();
+            if(mode!=View.Map)return;
             if(testMap) return;
             float top=full?0:82;
             Vector2 mid=Vector2.down*(top/2);
@@ -150,7 +157,7 @@ namespace Forest.Phone
             if(mouse!=null)
             {
                 var point=Pointer();
-                bool usable=point.y<mid.y+size.y/2 && phone.State!=CallState.Ringing &&
+                bool usable=!OverCheats() && point.y<mid.y+size.y/2 && phone.State!=CallState.Ringing &&
                     (phone.State!=CallState.Connected || point.y>-345 || Mathf.Abs(point.x)>252);
                 float wheel=mouse.scroll.ReadValue().y;
                 if(usable && wheel!=0) Scale(zoom*(wheel>0?1.18f:1/1.18f),point);

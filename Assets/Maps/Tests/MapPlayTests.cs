@@ -20,6 +20,90 @@ public sealed class MapPlayTests
     static void Set(object obj,string field,object value)=>obj.GetType().GetField(field,Flags).SetValue(obj,value);
     static object Call(object obj,string method,params object[] args)=>obj.GetType().GetMethod(method,Flags).Invoke(obj,args);
 
+    static void CheckCheats()
+    {
+        var console=Find("Phone.OperatorConsole");
+        var phone=Find("Phone.PhoneController");
+        var panel=(RectTransform)Get(console,"cheats");
+        var head=Camera.main.transform;
+        var movement=Get(console,"movement");
+        var sun=(Light)Get(console,"sun");
+        Assert.IsNotNull(movement);
+        Assert.IsTrue(sun);
+        float Speed()=>(float)movement.GetType().GetProperty("moveSpeed").GetValue(movement);
+        bool CanUndo()=>(bool)phone.GetType().GetProperty("CanUndoReturn",Flags).GetValue(phone);
+        var baseline=Speed();
+        var intensity=sun.intensity;
+        var color=sun.color;
+        var rotation=sun.transform.rotation;
+        bool fog=RenderSettings.fog;
+        Assert.IsFalse(panel.gameObject.activeSelf);
+        Assert.IsFalse((bool)Get(console,"mark"));
+        Assert.IsNull(Get(console,"observer"));
+        Call(console,"TogglePanel");
+        Assert.IsTrue(panel.gameObject.activeSelf);
+        Call(console,"SetSpeed",7);
+        Assert.AreEqual(baseline*2,Speed());
+        Call(console,"SetSpeed",0);
+        Assert.AreEqual(baseline*.25f,Speed());
+        Call(console,"SetSun",true);
+        Assert.Greater(sun.intensity,intensity);
+        Assert.Less(Vector3.Angle(Vector3.down,sun.transform.forward),.1f);
+        Call(console,"SetMarker",true);
+        Call(console,"LateUpdate");
+        var mark=(RectTransform)Get(console,"playerMark");
+        Assert.IsTrue(mark.gameObject.activeInHierarchy);
+        if(Get(console,"world")!=null)
+        {
+            var terrain=Terrain.activeTerrain;
+            Vector3 p=terrain.transform.InverseTransformPoint(head.position);
+            Assert.AreEqual(p.x/terrain.terrainData.size.x,mark.anchorMin.x,.001f);
+            Assert.AreEqual(p.z/terrain.terrainData.size.z,mark.anchorMin.y,.001f);
+            var uv=mark.anchorMin;
+            Call(console,"Scale",2f,Vector2.zero);
+            Call(console,"LateUpdate");
+            Assert.AreEqual(uv,mark.anchorMin);
+        }
+        void View(string mode)=>Call(console,"SwitchView",Enum.Parse(Get(console,"mode").GetType(),mode));
+        Vector3 start=head.position;
+        View("Flight");
+        var eye=(Camera)Get(console,"observer");
+        Assert.IsFalse(mark.gameObject.activeInHierarchy);
+        Assert.AreEqual(0,eye.cullingMask & (1<<30));
+        Assert.IsTrue(eye.targetTexture);
+        Assert.IsFalse(eye.GetComponent<AudioListener>());
+        eye.transform.position+=Vector3.up*5;
+        Assert.AreEqual(start,head.position);
+        View("FirstPerson");
+        Call(console,"LateUpdate");
+        Assert.AreEqual(start,eye.transform.position);
+        Assert.Less(Quaternion.Angle(head.rotation,eye.transform.rotation),.1f);
+        var body=((Component)phone).GetComponent<Rigidbody>();
+        Set(phone,"docked",false);
+        var oldPlace=start+Vector3.right*3;
+        body.isKinematic=false;
+        body.transform.position=oldPlace;
+        Physics.SyncTransforms();
+        Assert.Less(Vector3.Distance(body.position,oldPlace),.01f,"dropped handset");
+        Call(console,"ReturnHandset");
+        Assert.IsTrue(CanUndo() && body.isKinematic);
+        Call(console,"ResetCheats");
+        Assert.IsFalse(CanUndo());
+        Physics.SyncTransforms();
+        Assert.Less(Vector3.Distance(body.position,oldPlace),.01f,"restored handset");
+        Call(phone,"ReturnPhone");
+        Assert.IsFalse(mark.gameObject.activeSelf);
+        Assert.IsTrue(((RectTransform)Get(console,"chart")).gameObject.activeSelf);
+        Assert.IsNull(Get(console,"observer"));
+        Assert.IsNull(Get(console,"frame"));
+        Assert.AreEqual(baseline,Speed());
+        Assert.AreEqual(intensity,sun.intensity);
+        Assert.AreEqual(color,sun.color);
+        Assert.AreEqual(fog,RenderSettings.fog);
+        Assert.Less(Quaternion.Angle(rotation,sun.transform.rotation),.1f);
+        Call(console,"TogglePanel");
+    }
+
     [UnityTest,Timeout(120000)]
     public IEnumerator DarkSkyAndGround()
     {
@@ -165,6 +249,7 @@ public sealed class MapPlayTests
         var sun=SceneManager.GetActiveScene().GetRootGameObjects().Select(r=>r.GetComponent<Light>()).First(l=>l);
         Assert.AreEqual(2.4f,sun.intensity);
         Assert.AreEqual(Color.yellow,sun.color);
+        CheckCheats();
         Assert.Less(Quaternion.Angle(Quaternion.Euler(32,117,0),sun.transform.rotation),.1f);
         var audio=GameObject.Find("Звук").GetComponent<AudioSource>();
         Assert.IsTrue(audio.loop && audio.clip.samples==8000 && audio.spatialBlend==1 && audio.volume==.65f && audio.maxDistance==35);
@@ -340,6 +425,7 @@ public sealed class MapPlayTests
             Assert.AreEqual(100d,Charge(),name);
             Assert.IsNull(Find("Maps.Training"),name);
             Assert.AreEqual(3000,((Texture)Get(Find("Phone.OperatorConsole"),"map")).width,name);
+            CheckCheats();
         }
         var settings=InputSystem.settings;
         var routing=settings.editorInputBehaviorInPlayMode;
@@ -353,6 +439,35 @@ public sealed class MapPlayTests
             keyboard=InputSystem.AddDevice<Keyboard>();
             InputSystem.EnableDevice(keyboard);
             keyboard.MakeCurrent();
+            var console=Find("Phone.OperatorConsole");
+            phone=Find("Phone.PhoneController");
+            Set(phone,"docked",false);
+            Assert.IsFalse(keyboard.f8Key.wasPressedThisFrame);
+            using(StateEvent.From(keyboard,out var f8))
+            {
+                keyboard.f8Key.WriteValueIntoEvent(1f,f8);
+                InputSystem.QueueEvent(f8);
+            }
+            InputSystem.Update();
+            Call(console,"Update");
+            Assert.IsTrue(((Component)Get(console,"cheats")).gameObject.activeSelf,"F8 opens panel");
+            Assert.IsFalse((bool)Get(phone,"docked"),"F8 does not return the handset");
+            Call(phone,"ReturnPhone");
+            Call(console,"TogglePanel");
+            Call(console,"SwitchView",Enum.Parse(Get(console,"mode").GetType(),"Flight"));
+            var camera=(Camera)Get(console,"observer");
+            var position=camera.transform.position;
+            using(StateEvent.From(keyboard,out var fly))
+            {
+                keyboard.f8Key.WriteValueIntoEvent(0f,fly);
+                keyboard.wKey.WriteValueIntoEvent(1f,fly);
+                InputSystem.QueueEvent(fly);
+            }
+            InputSystem.Update();
+            Call(console,"Update");
+            Assert.Greater(Vector3.Distance(camera.transform.position,position),0,"fly forwards");
+            Assert.AreEqual(position,Camera.main.transform.position);
+            Call(console,"ResetCheats");
             // Start edge tracking on the new device before injecting the first key.
             Assert.IsFalse(keyboard.f2Key.wasPressedThisFrame);
             using(StateEvent.From(keyboard,out var input))
@@ -364,7 +479,6 @@ public sealed class MapPlayTests
             Assert.IsTrue(keyboard.f2Key.isPressed,$"Input System F2, enabled={keyboard.enabled}, raw={keyboard.f2Key.ReadValue()}");
             Assert.AreSame(keyboard,Keyboard.current);
             Assert.IsTrue(keyboard.f2Key.wasPressedThisFrame,"F2 edge");
-            var console=Find("Phone.OperatorConsole");
             Assert.IsFalse((bool)Get(console,"loading"),"already loading");
             Call(console,"Update");
             Assert.IsTrue((bool)Get(console,"loading"),"return requested");

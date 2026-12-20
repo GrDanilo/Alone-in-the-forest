@@ -118,12 +118,44 @@ public static class MapChecks
             File.WriteAllBytes(path,new byte[20]);
             Rejected("truncation");
             CheckScenery(path,copy);
+            CheckRecipe(path);
         }
         finally
         {
             UnityEngine.Object.DestroyImmediate(go);
             File.Delete(path);
         }
+    }
+
+    static void CheckRecipe(string path)
+    {
+        var guide=File.ReadAllText(MapRecipe.GuidePath);
+        string sample=guide[guide.IndexOf('{')..];
+        var recipe=MapRecipe.Parse("Карта\n~~~\n"+sample+"\n~~~\nГотово.");
+        var d=recipe.Generate();
+        var same=recipe.Generate();
+        Check(d.id!=same.id && d.trees.Count>0 && d.trees.SequenceEqual(same.trees) &&
+            d.objects.SequenceEqual(same.objects) && d.heights.Cast<float>().SequenceEqual(same.heights.Cast<float>()),"JSON deterministic generation");
+        Check(d.objects.Count(m=>m.Water)==1 && d.objects.Any(m=>m.kind==Kind.Model && m.asset==6) &&
+            d.objects.Count(m=>m.kind==Kind.Model && m.asset==1)==5 && d.objects.Count(m=>m.kind==Kind.Speaker)==2 &&
+            d.objects.Any(d.Safe) && d.objects.Any(m=>m.kind==Kind.Signal && m.bars==0),"JSON guide example");
+        MapFile.Save(path,d);
+        var copy=MapFile.Load(path);
+        Check(copy.phoneMinute==1120 && copy.phoneCharge==31 && copy.trees.SequenceEqual(d.trees) &&
+            copy.objects.Count==d.objects.Count && copy.objects.Any(copy.Safe),"JSON to AITF");
+        var small=MapRecipe.Parse("{\"version\":1,\"size\":[100,160],\"forest\":{\"density\":0},\"environment\":{\"sky\":\"night\"}}").Generate();
+        Check(small.trees.Count==0 && small.weather.sky==1 && small.objects.Any(small.Safe),"JSON defaults");
+        foreach(var bad in new[]{"{}", "[]", "{\"version\":2,\"size\":[100,100]}", "{\"version\":1,\"size\":[100,1500]}",
+            "{\"version\":1,\"size\":[100,100],\"size\":[200,100]}", "{\"version\":1,\"size\":[100,100],\"lakes\":[{\"center\":[10,20],\"radius\":[30,30]}]}",
+            "{\"version\":1,\"size\":[200,200],\"player\":{\"time\":\"24:00\"}}",
+            "{\"version\":1,\"size\":[200,200],\"objects\":[{\"type\":\"unknown\",\"position\":[5,5]}]}",
+            "{\"version\":1,\"size\":[200,200],\"roads\":[{\"points\":[[0,0],[201,10]]}]}",
+            "{\"version\":1,\"size\":[200,200],\"forest\":{\"density\":NaN}}",new string('x',MapRecipe.Limit+1)})
+        {
+            try { MapRecipe.Parse(bad);throw new Exception("Invalid JSON accepted"); }
+            catch(InvalidDataException) {}
+        }
+        Check(true,"JSON rejects invalid descriptions");
     }
 
     static void CheckScenery(string path,MapData d)

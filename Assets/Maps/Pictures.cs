@@ -279,9 +279,9 @@ namespace Forest.Maps
             return result.Task;
         }
 
-        public static string Choose(bool save=false,bool picture=false,string filter=null,string folder=null)
+        public static string Choose(bool save=false,bool picture=false,string filter=null,string folder=null,string suffix="aitf")
         {
-            return Show(GetActiveWindow(),save,filter??(picture?"Изображения\0*.png;*.jpg;*.jpeg\0\0":"Карты леса\0*.aitf\0\0"),folder,"aitf");
+            return Show(GetActiveWindow(),save,filter??(picture?"Изображения\0*.png;*.jpg;*.jpeg\0\0":"Карты леса\0*.aitf\0\0"),folder,suffix);
         }
         static string Show(IntPtr owner,bool save,string filter,string folder,string suffix,string title=null)
         {

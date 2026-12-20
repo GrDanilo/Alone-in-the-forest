@@ -134,6 +134,7 @@ namespace Forest.Maps
                 }
             }
             Button("Отмена",160,746,270,66,()=>{ if(create) Library(); else Show(Page.Edit); });
+            if(create)Button("Создать с помощью ИИ",454,746,420,66,OpenRecipe,Active);
             Button(create?"Создать":copy?"Сохранить копию":"Применить",898,746,382,66,()=>{
                 if(string.IsNullOrWhiteSpace(nameInput)) { Message("Введите название карты."); return; }
                 if(!TryTime(out int minute))return;

@@ -18,7 +18,7 @@ namespace Forest.Maps
     {
         const Face Active=Face.Selected, Panel=Face.Panel, Normal=Face.Button, Red=Face.Stop;
         const string Accent=Luna.Blue;
-        enum Page { Library, Create, Edit, Props, Chart, SaveAs, Confirm, Busy }
+        enum Page { Library, Create, Edit, Props, Chart, SaveAs, Confirm, Busy, Recipe }
         Page page;
         RectTransform root,panel;
         Camera desktop;
@@ -153,6 +153,11 @@ namespace Forest.Maps
             RectTransformUtility.ScreenPointToLocalPointInRectangle(root,m.position.ReadValue(),desktop,out var p);
             mouse=new Vector2(p.x+720,450-p.y);
             var key=Keyboard.current;
+            if(page==Page.Recipe && key!=null && key.ctrlKey.isPressed && key.vKey.wasPressedThisFrame)
+            {
+                PasteRecipe();
+                return;
+            }
             if(drag!=null)
             {
                 if(m.leftButton.isPressed) drag(Mathf.Clamp01((mouse.x-dragX)/dragW));
@@ -193,6 +198,7 @@ namespace Forest.Maps
                 else if(page==Page.Library) Leave();
                 else if(page==Page.Edit) ExitEditor();
                 else if(page==Page.Create) Library();
+                else if(page==Page.Recipe) BackFromRecipe();
                 else Show(Page.Edit);
                 return;
             }
@@ -298,6 +304,7 @@ namespace Forest.Maps
             switch(page)
             {
                 case Page.Library: Cards(); break;
+                case Page.Recipe: RecipePanel(); break;
                 case Page.Create: case Page.SaveAs: case Page.Props: Properties(); break;
                 case Page.Edit: Tools(); break;
                 case Page.Chart: Chart(); break;
@@ -343,7 +350,8 @@ namespace Forest.Maps
         void Cards()
         {
             Luna.Symbol(panel,Emblem.Folder,-664,402,52);
-            UI.ShadowText(TextAt("Библиотека карт",98,16,640,64,32,Luna.Paper,true));
+            UI.ShadowText(TextAt("Библиотека карт",98,16,480,64,32,Luna.Paper,true));
+            Button("Создать с помощью ИИ",582,22,288,52,OpenRecipe);
             Button("Создать",880,22,160,52,New);
             Button("Импорт",1050,22,160,52,Import);
             Button("В меню",1220,22,170,52,Leave);

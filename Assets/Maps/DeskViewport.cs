@@ -25,7 +25,8 @@ namespace Forest.Maps
         float speed=35;
         bool Selected => selected>=0 && selected<map.objects.Count;
 
-        void Edit(MapData document,bool changed)
+        void Edit(MapData document,bool changed)=>OpenDocument(document,changed,true);
+        void OpenDocument(MapData document,bool changed,bool showZones)
         {
             DisposeView();
             map=document; dirty=changed;
@@ -60,7 +61,7 @@ namespace Forest.Maps
             handleZ=Line(Color.cyan,2,false);
             corner=Line(Color.white,4,true);
             selected=-1;
-            zonesVisible=true;
+            zonesVisible=showZones;
             canopy=world.Child("Кроны на плане",MapWorld.Helpers);
             crowns=world.Own(new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32});
             crowns.MarkDynamic();
@@ -472,9 +473,9 @@ namespace Forest.Maps
             Slider("Поворот, °",306,o.yaw,0,360,v=>{o.yaw=v; UpdateObject();},true,Done);
             if(o.kind!=Kind.Start)
             {
-                Slider("Низ от земли, м",356,o.offset,-40,40,v=>{o.offset=v; UpdateObject();},false,Done);
-                Slider("Ширина, м",406,o.size.x,1,map.width,v=>{o.size.x=v; UpdateObject();},false,Done);
-                Slider("Длина, м",456,o.size.z,1,map.length,v=>{o.size.z=v; UpdateObject();},false,Done);
+                Slider("Низ от земли, м",356,o.offset,Math.Min(-40,o.offset),40,v=>{o.offset=v; UpdateObject();},false,Done);
+                Slider("Ширина, м",406,o.size.x,1,Math.Max(map.width,o.size.x),v=>{o.size.x=v; UpdateObject();},false,Done);
+                Slider("Длина, м",456,o.size.z,1,Math.Max(map.length,o.size.z),v=>{o.size.z=v; UpdateObject();},false,Done);
                 Slider("Высота, м",506,o.size.y,1,200,v=>{o.size.y=v; UpdateObject();},false,Done);
                 if(o.kind==Kind.Signal)
                 {

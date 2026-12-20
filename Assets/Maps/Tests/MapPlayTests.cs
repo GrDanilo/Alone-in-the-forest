@@ -370,6 +370,46 @@ public sealed class MapPlayTests
     }
 
     [UnityTest,Timeout(120000)]
+    public IEnumerator GenerateAndEditRecipe()
+    {
+        yield return SceneManager.LoadSceneAsync("Menu");
+        yield return null;
+        Call(Find("Phone.OperatorConsole"),"OpenDesk",true);
+        var desk=Find("Maps.MapDesk");
+        var draft=Get(desk,"draft");
+        Call(desk,"OpenRecipe");
+        Call(desk,"ReadRecipe","{\"version\":1,\"size\":[240,200],\"player\":{\"position\":[242,10]}}");
+        Assert.IsNull(Get(desk,"recipe"));
+        StringAssert.Contains("player.position",(string)Get(desk,"recipeError"));
+        Call(desk,"BackFromRecipe");
+        Assert.AreSame(draft,Get(desk,"draft"));
+        Call(desk,"OpenRecipe");
+        string reply="Вот карта\n```json\n{\"version\":1,\"size\":[240,200],\"terrain\":{\"type\":\"flat\"},\"roads\":[{\"points\":[[0,60],[240,60]],\"powerPoles\":{\"spacing\":40}}]}\n```\nГотово";
+        Call(desk,"ReadRecipe",reply);
+        Assert.IsNull(Get(desk,"recipeError"));
+        Call(desk,"GenerateRecipe");
+        while(Get(desk,"page").ToString()=="Busy")yield return null;
+        Assert.AreEqual("Edit",Get(desk,"page").ToString(),(string)Get(desk,"recipeError"));
+        var doc=Get(desk,"map");
+        Assert.IsTrue((bool)Get(desk,"dirty") && (bool)Get(doc,"automaticChart"));
+        Assert.IsEmpty((IList)Call(doc,"Issues"));
+        Assert.IsNotNull(GameObject.Find("PowerPole(Clone)"));
+        var heights=(float[,])Get(doc,"heights");
+        float before=heights[256,256];
+        var point=new Vector3(120,18,100);
+        var brush=Get(desk,"brush");
+        Set(brush,"tool",Enum.Parse(Game("Maps.Tool"),"Raise"));
+        Call(brush,"Begin",point);
+        Call(brush,"Apply",point,.25f,false);
+        Assert.IsTrue((bool)Call(brush,"End",Get(desk,"history")));
+        Assert.Greater(heights[256,256],before);
+        Call(desk,"Undo",false);
+        Assert.AreEqual(before,heights[256,256]);
+        Call(desk,"Leave");
+        yield return null;
+    }
+
+    [UnityTest,Timeout(120000)]
     public IEnumerator EditAndTrain()
     {
         yield return SceneManager.LoadSceneAsync("Menu");
